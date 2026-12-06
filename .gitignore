@@ -3,7 +3,6 @@ __pycache__/
 *.py[cod]
 .env
 staticfiles/
-media/
 logs/
 .pytest_cache/
 .idea/
