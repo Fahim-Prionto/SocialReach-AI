@@ -1,0 +1,52 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Inbox Analytics — {{ business.name }}{% endblock %}
+{% block page_title %}Unified Inbox Analytics{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="inbox" %}
+    <form method="get" class="row g-2 mb-3">
+        <input type="hidden" name="preset" value="{{ window.preset }}">
+        <div class="col-auto">
+            <select name="channel" class="form-select form-select-sm">
+                <option value="">All Channels</option>
+                <option value="WHATSAPP" {% if channel_filter == 'WHATSAPP' %}selected{% endif %}>WhatsApp</option>
+                <option value="FACEBOOK" {% if channel_filter == 'FACEBOOK' %}selected{% endif %}>Messenger</option>
+                <option value="INSTAGRAM" {% if channel_filter == 'INSTAGRAM' %}selected{% endif %}>Instagram</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <select name="status" class="form-select form-select-sm">
+                <option value="">All Statuses</option>
+                <option value="OPEN" {% if status_filter == 'OPEN' %}selected{% endif %}>Open</option>
+                <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
+                <option value="RESOLVED" {% if status_filter == 'RESOLVED' %}selected{% endif %}>Resolved</option>
+                <option value="CLOSED" {% if status_filter == 'CLOSED' %}selected{% endif %}>Closed</option>
+            </select>
+        </div>
+        <div class="col-auto"><button type="submit" class="btn btn-sm btn-secondary">Filter</button></div>
+    </form>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-2"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Conversations</span><h4 class="fw-bold mt-1">{{ stats.total_conversations }}</h4></div></div>
+        <div class="col-md-2"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Open / Pending</span><h4 class="fw-bold mt-1">{{ stats.open_conversations }} / {{ stats.pending_conversations }}</h4></div></div>
+        <div class="col-md-2"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Unassigned</span><h4 class="fw-bold mt-1 text-warning">{{ stats.unassigned_conversations }}</h4></div></div>
+        <div class="col-md-2"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Inbound / Outbound</span><h4 class="fw-bold mt-1">{{ stats.incoming_messages }} / {{ stats.outgoing_messages }}</h4></div></div>
+        <div class="col-md-2"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Avg 1st Response</span><h4 class="fw-bold mt-1">{% if stats.avg_first_response_minutes is not None %}{{ stats.avg_first_response_minutes }}m{% else %}—{% endif %}</h4><span class="small text-muted">{{ stats.unresponded_conversations_count }} unresponded</span></div></div>
+        <div class="col-md-2"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Avg Resolution</span><h4 class="fw-bold mt-1">{% if stats.avg_resolution_hours is not None %}{{ stats.avg_resolution_hours }}h{% else %}—{% endif %}</h4></div></div>
+    </div>
+
+    <div class="card border-0 shadow-sm p-3">
+        <h6 class="fw-bold mb-2">Volume by Channel</h6>
+        <ul class="list-group list-group-flush">
+            {% for ch in stats.by_channel %}
+            <li class="list-group-item d-flex justify-content-between px-0">
+                <span>{{ ch.channel_type }}</span><strong>{{ ch.total }}</strong>
+            </li>
+            {% empty %}
+            <li class="list-group-item text-muted px-0">No conversations in this period.</li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+{% endblock %}

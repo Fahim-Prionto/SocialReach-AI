@@ -1,0 +1,284 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}CRM & Sales Overview — SocialReach AI{% endblock %}
+{% block page_title %}CRM & Sales Overview{% endblock %}
+{% block breadcrumb_item %}CRM Overview{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'crm_lead_create' %}" class="btn btn-primary btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-plus"></i>
+        <span>New Lead</span>
+    </a>
+    <a href="{% url 'crm_customer_create' %}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-user-plus"></i>
+        <span>New Customer</span>
+    </a>
+    <a href="{% url 'crm_sale_create' %}" class="btn btn-success btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-cart-plus"></i>
+        <span>New Sale</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<!-- Top 8 KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-primary p-3 bg-white rounded-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>Total Customers</span>
+                <i class="fa-solid fa-user-group text-primary fs-5"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-dark">{{ total_customers }}</h3>
+            <span class="small text-muted"><i class="fa-solid fa-building me-1"></i>Active Client Base</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-info p-3 bg-white rounded-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>Total Leads</span>
+                <i class="fa-solid fa-funnel-dollar text-info fs-5"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-dark">{{ total_leads }}</h3>
+            <span class="small text-info"><i class="fa-solid fa-arrow-trend-up me-1"></i>Total Inquired</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-warning p-3 bg-white rounded-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>New Leads This Month</span>
+                <i class="fa-solid fa-calendar-plus text-warning fs-5"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-dark">{{ new_leads_this_month }}</h3>
+            <span class="small text-muted"><i class="fa-solid fa-clock me-1"></i>Current 30-Day Window</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-purple p-3 bg-white rounded-3 shadow-sm" style="border-left-color: #8b5cf6 !important;">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>Active Opportunities</span>
+                <i class="fa-solid fa-bullseye fs-5" style="color: #8b5cf6;"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-dark">{{ active_opportunities }}</h3>
+            <span class="small text-muted"><i class="fa-solid fa-arrows-split-up-and-left me-1"></i>In Pipeline Negotiation</span>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-success p-3 bg-white rounded-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>Total Sales</span>
+                <i class="fa-solid fa-bag-shopping text-success fs-5"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-dark">{{ total_sales_count }}</h3>
+            <span class="small text-muted">Completed Deals</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-teal p-3 bg-white rounded-3 shadow-sm" style="border-left-color: #0d9488 !important;">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>Monthly Revenue</span>
+                <i class="fa-solid fa-money-bill-trend-up fs-5" style="color: #0d9488;"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-dark">{{ crm_settings.currency_symbol }} {{ monthly_revenue|floatformat:2 }}</h3>
+            <span class="small text-success"><i class="fa-solid fa-circle-check me-1"></i>This Month's Inflow</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-danger p-3 bg-white rounded-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>Outstanding Due</span>
+                <i class="fa-solid fa-circle-exclamation text-danger fs-5"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-danger">{{ crm_settings.currency_symbol }} {{ outstanding_payments|floatformat:2 }}</h3>
+            <span class="small text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>Uncollected Receivables</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card border-start border-4 border-secondary p-3 bg-white rounded-3 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center text-muted small fw-semibold text-uppercase">
+                <span>Conversion Rate</span>
+                <i class="fa-solid fa-chart-pie text-secondary fs-5"></i>
+            </div>
+            <h3 class="fw-bold my-1 text-dark">{{ lead_conversion_rate|floatformat:1 }}%</h3>
+            <span class="small text-muted"><i class="fa-solid fa-check-double me-1"></i>Lead to Customer Ratio</span>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-chart-column me-2 text-primary"></i>Daily Sales (Last 30 Days)</h6>
+                <span class="badge bg-light text-dark border">Gross Volume</span>
+            </div>
+            <div style="height: 280px; position: relative;">
+                <canvas id="dailySalesChart"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-chart-pie me-2 text-info"></i>Leads by Source</h6>
+            </div>
+            <div style="height: 280px; position: relative;">
+                <canvas id="leadSourceChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Activity & Tables Row -->
+<div class="row g-3">
+    <!-- Recent Leads -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-users text-primary me-2"></i>Recent Inquired Leads</h6>
+                <a href="{% url 'crm_lead_list' %}" class="btn btn-sm btn-link text-decoration-none">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th>Lead</th>
+                            <th>Source</th>
+                            <th>Stage</th>
+                            <th>Value</th>
+                        </tr>
+                    </thead>
+                    <tbody class="small">
+                        {% for lead in recent_leads %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'crm_lead_detail' lead.pk %}" class="fw-semibold text-dark text-decoration-none d-block">{{ lead.name }}</a>
+                                <span class="text-muted" style="font-size: 0.72rem;">{{ lead.company_name|default:lead.phone }}</span>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">{{ lead.source.name|default:"Direct" }}</span></td>
+                            <td>
+                                <span class="badge" style="background-color: {{ lead.stage.color|default:'#6366f1' }}; color: #fff;">{{ lead.stage.name|default:"New" }}</span>
+                            </td>
+                            <td class="fw-semibold text-dark">{{ crm_settings.currency_symbol }} {{ lead.estimated_value|default:"0.00" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No recent leads recorded.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upcoming Follow-ups -->
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left text-warning me-2"></i>Upcoming Follow-ups</h6>
+                <a href="{% url 'crm_followup_list' %}" class="btn btn-sm btn-link text-decoration-none">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th>Title & Type</th>
+                            <th>Contact</th>
+                            <th>Date & Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="small">
+                        {% for fu in upcoming_followups %}
+                        <tr>
+                            <td>
+                                <span class="fw-semibold text-dark">{{ fu.title }}</span>
+                                <div class="text-muted" style="font-size: 0.72rem;"><i class="fa-solid fa-phone me-1"></i>{{ fu.get_followup_type_display }}</div>
+                            </td>
+                            <td>{{ fu.lead.name|default:fu.customer.name|default:"—" }}</td>
+                            <td>
+                                <span class="text-dark">{{ fu.scheduled_date }}</span>
+                                <span class="text-muted small d-block">{{ fu.scheduled_time|default:"" }}</span>
+                            </td>
+                            <td>
+                                {% if fu.status == 'PENDING' %}
+                                    <span class="badge bg-warning text-dark">Pending</span>
+                                {% elif fu.status == 'COMPLETED' %}
+                                    <span class="badge bg-success">Done</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ fu.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No pending follow-ups scheduled.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 1. Daily Sales Chart
+    const salesCtx = document.getElementById('dailySalesChart');
+    if (salesCtx) {
+        new Chart(salesCtx, {
+            type: 'line',
+            data: {
+                labels: {{ sales_chart_labels|safe }},
+                datasets: [{
+                    label: 'Sales Revenue ({{ crm_settings.currency_symbol }})',
+                    data: {{ sales_chart_values|safe }},
+                    borderColor: '#6366f1',
+                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    borderWidth: 2,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    // 2. Lead Source Chart
+    const sourceCtx = document.getElementById('leadSourceChart');
+    if (sourceCtx) {
+        new Chart(sourceCtx, {
+            type: 'doughnut',
+            data: {
+                labels: {{ source_chart_labels|safe }},
+                datasets: [{
+                    data: {{ source_chart_counts|safe }},
+                    backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

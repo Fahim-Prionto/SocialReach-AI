@@ -1,0 +1,39 @@
+{% extends "base_dashboard.html" %}
+{% block title %}System Health — Super Admin{% endblock %}
+{% block page_title %}Platform System Health &amp; Monitoring{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3">
+                <span class="text-muted small">PostgreSQL</span>
+                <h4 class="fw-bold mt-1 {% if health.postgresql.ok %}text-success{% else %}text-danger{% endif %}">
+                    {% if health.postgresql.ok %}HEALTHY{% else %}DOWN{% endif %}
+                </h4>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3">
+                <span class="text-muted small">Redis Broker</span>
+                <h4 class="fw-bold mt-1 {% if health.redis.ok %}text-success{% else %}text-warning{% endif %}">
+                    {% if health.redis.ok %}HEALTHY{% else %}UNAVAILABLE{% endif %}
+                </h4>
+                {% if health.redis.error %}<span class="small text-muted">{{ health.redis.error|truncatechars:60 }}</span>{% endif %}
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3">
+                <span class="text-muted small">Failed Webhooks / AI</span>
+                <h4 class="fw-bold mt-1">{{ health.failed_webhooks }} / {{ health.failed_ai_calls }}</h4>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3">
+                <span class="text-muted small">Failed / Unknown Publishing</span>
+                <h4 class="fw-bold mt-1">{{ health.failed_social_targets }} / {{ health.unknown_social_targets }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

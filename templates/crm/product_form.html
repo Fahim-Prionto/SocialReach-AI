@@ -1,0 +1,53 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{% if is_create %}Add Product{% else %}Edit Product{% endif %} — SocialReach AI{% endblock %}
+{% block page_title %}{% if is_create %}Create Product / Service{% else %}Edit Product / Service{% endif %}{% endblock %}
+{% block breadcrumb_item %}Product Form{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Item Name *</label>
+                        <input type="text" name="name" class="form-control form-control-sm" value="{{ product.name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Item Type *</label>
+                        <select name="item_type" class="form-select form-select-sm">
+                            <option value="PRODUCT" {% if product.item_type == 'PRODUCT' %}selected{% endif %}>Product</option>
+                            <option value="SERVICE" {% if product.item_type == 'SERVICE' %}selected{% endif %}>Service</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">SKU / Code</label>
+                        <input type="text" name="sku" class="form-control form-control-sm" value="{{ product.sku|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Category</label>
+                        <input type="text" name="category" class="form-control form-control-sm" value="{{ product.category|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Unit Selling Price ({{ crm_settings.currency_symbol }}) *</label>
+                        <input type="number" step="0.01" name="unit_price" class="form-control form-control-sm" value="{{ product.unit_price|default:'0.00' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Cost Price ({{ crm_settings.currency_symbol }})</label>
+                        <input type="number" step="0.01" name="cost_price" class="form-control form-control-sm" value="{{ product.cost_price|default:'0.00' }}">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Description</label>
+                        <textarea name="description" class="form-control form-control-sm" rows="3">{{ product.description|default:'' }}</textarea>
+                    </div>
+                    <div class="col-12 mt-4 d-flex justify-content-between">
+                        <a href="{% url 'crm_product_list' %}" class="btn btn-light btn-sm">Cancel</a>
+                        <button type="submit" class="btn btn-primary btn-sm px-4">Save Item</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

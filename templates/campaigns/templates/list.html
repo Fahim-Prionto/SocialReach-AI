@@ -1,0 +1,74 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Message Templates — SocialReach AI{% endblock %}
+{% block page_title %}Campaign Message Templates{% endblock %}
+{% block breadcrumb_item %}<a href="{% url 'campaign_dashboard' %}" class="text-decoration-none">Campaigns</a> / Templates{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'campaign_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Campaigns
+    </a>
+    {% if can_manage %}
+    <a href="{% url 'campaign_template_create' %}" class="btn btn-primary btn-sm shadow-sm">
+        <i class="fa-solid fa-plus me-1"></i> New Template
+    </a>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="card border-0 shadow-sm rounded-3 bg-white">
+    <div class="card-header bg-white border-0 pt-3 px-3 pb-2 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-file-lines text-primary me-2"></i>Reusable Templates</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase text-muted">
+                <tr>
+                    <th class="ps-3">Template Name</th>
+                    <th>Category</th>
+                    <th>Channel</th>
+                    <th>Meta Official?</th>
+                    <th>Content Preview</th>
+                    <th class="text-end pe-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in templates %}
+                <tr>
+                    <td class="ps-3">
+                        <strong class="text-dark">{{ t.name }}</strong>
+                        {% if t.description %}<div class="text-muted small">{{ t.description }}</div>{% endif %}
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ t.get_category_display }}</span></td>
+                    <td><span class="badge bg-secondary-subtle text-secondary">{{ t.get_channel_type_display }}</span></td>
+                    <td>
+                        {% if t.is_whatsapp_official %}
+                        <span class="badge bg-success-subtle text-success"><i class="fa-solid fa-circle-check me-1"></i>Approved ({{ t.whatsapp_template_name }})</span>
+                        {% else %}
+                        <span class="badge bg-light text-muted border">Standard</span>
+                        {% endif %}
+                    </td>
+                    <td><code class="small text-muted text-truncate d-block" style="max-width: 250px;">{{ t.content }}</code></td>
+                    <td class="text-end pe-3">
+                        {% if can_manage %}
+                        <a href="{% url 'campaign_template_edit' t.pk %}" class="btn btn-sm btn-outline-secondary me-1"><i class="fa-solid fa-pen"></i></a>
+                        <form method="post" action="{% url 'campaign_template_delete' t.pk %}" class="d-inline" onsubmit="return confirm('Delete this template?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted small">No message templates created yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

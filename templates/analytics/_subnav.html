@@ -1,0 +1,30 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <ul class="nav nav-pills flex-wrap gap-1">
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'overview' %}active{% endif %}" href="{% url 'business_analytics' %}?preset={{ window.preset }}">Overview</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'customers' %}active{% endif %}" href="{% url 'analytics_customers' %}?preset={{ window.preset }}">Customers</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'inbox' %}active{% endif %}" href="{% url 'analytics_inbox' %}?preset={{ window.preset }}">Inbox</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'ai' %}active{% endif %}" href="{% url 'analytics_ai' %}?preset={{ window.preset }}">AI</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'campaigns' %}active{% endif %}" href="{% url 'analytics_campaigns' %}?preset={{ window.preset }}">Campaigns</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'crm' %}active{% endif %}" href="{% url 'analytics_crm' %}?preset={{ window.preset }}">CRM &amp; Sales</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'automation' %}active{% endif %}" href="{% url 'analytics_automation' %}?preset={{ window.preset }}">Automation</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'social' %}active{% endif %}" href="{% url 'analytics_social' %}?preset={{ window.preset }}">Social Media</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'team' %}active{% endif %}" href="{% url 'analytics_team' %}?preset={{ window.preset }}">Team</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'reports' %}active{% endif %}" href="{% url 'analytics_custom_reports' %}?preset={{ window.preset }}">Custom Reports</a></li>
+        <li class="nav-item"><a class="nav-link {% if active_tab == 'exports' %}active{% endif %}" href="{% url 'analytics_exports' %}?preset={{ window.preset }}">Export Center</a></li>
+    </ul>
+
+    <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+        <select name="preset" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+            {% for key, label in presets %}
+            <option value="{{ key }}" {% if window.preset == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <input type="date" name="date_from" value="{{ window.start_date|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto;">
+        <input type="date" name="date_to" value="{{ window.end_date|date:'Y-m-d' }}" class="form-control form-control-sm" style="width:auto;">
+        <button type="submit" class="btn btn-sm btn-outline-primary">Apply</button>
+    </form>
+</div>
+<div class="small text-muted mb-3">
+    Period: <strong>{{ window.start_date }}</strong> to <strong>{{ window.end_date }}</strong> ({{ window.timezone_name }})
+    &bull; Comparison: {{ window.prev_start_date }} to {{ window.prev_end_date }}
+</div>

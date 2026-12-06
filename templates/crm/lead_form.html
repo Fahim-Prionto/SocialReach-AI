@@ -1,0 +1,93 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{% if is_create %}Create Lead{% else %}Edit Lead{% endif %} — SocialReach AI{% endblock %}
+{% block page_title %}{% if is_create %}Create New Lead{% else %}Edit Lead Information{% endif %}{% endblock %}
+{% block breadcrumb_item %}{% if is_create %}New Lead{% else %}Edit Lead{% endif %}{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="post">
+                {% csrf_token %}
+                <h6 class="fw-bold mb-3 text-primary"><i class="fa-solid fa-address-card me-2"></i>Lead Information</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Lead Title / Contact Name *</label>
+                        <input type="text" name="name" class="form-control form-control-sm" value="{{ lead.name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Company Name</label>
+                        <input type="text" name="company_name" class="form-control form-control-sm" value="{{ lead.company_name|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Phone Number</label>
+                        <input type="text" name="phone" class="form-control form-control-sm" value="{{ lead.phone|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Email Address</label>
+                        <input type="email" name="email" class="form-control form-control-sm" value="{{ lead.email|default:'' }}">
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-3 text-primary"><i class="fa-solid fa-funnel-dollar me-2"></i>Deal & Pipeline Setup</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Pipeline Stage *</label>
+                        <select name="stage_id" class="form-select form-select-sm" required>
+                            {% for st in stages %}
+                            <option value="{{ st.id }}" {% if lead.stage_id == st.id %}selected{% endif %}>{{ st.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Lead Source</label>
+                        <select name="source_id" class="form-select form-select-sm">
+                            <option value="">— Select Source —</option>
+                            {% for s in sources %}
+                            <option value="{{ s.id }}" {% if lead.source_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Estimated Deal Value ({{ crm_settings.currency_symbol }})</label>
+                        <input type="number" step="0.01" name="estimated_value" class="form-control form-control-sm" value="{{ lead.estimated_value|default:'0.00' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Priority</label>
+                        <select name="priority" class="form-select form-select-sm">
+                            <option value="LOW" {% if lead.priority == 'LOW' %}selected{% endif %}>Low</option>
+                            <option value="MEDIUM" {% if lead.priority == 'MEDIUM' or not lead.priority %}selected{% endif %}>Medium</option>
+                            <option value="HIGH" {% if lead.priority == 'HIGH' %}selected{% endif %}>High</option>
+                            <option value="URGENT" {% if lead.priority == 'URGENT' %}selected{% endif %}>Urgent</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Assigned Employee</label>
+                        <select name="assigned_to_id" class="form-select form-select-sm">
+                            <option value="">— Unassigned —</option>
+                            {% for m in employees %}
+                            <option value="{{ m.id }}" {% if lead.assigned_to_id == m.id %}selected{% endif %}>{{ m.get_full_name|default:m.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Expected Closing Date</label>
+                        <input type="date" name="expected_close_date" class="form-control form-control-sm" value="{{ lead.expected_close_date|date:'Y-m-d'|default:'' }}">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Description & Requirements</label>
+                        <textarea name="description" class="form-control form-control-sm" rows="3">{{ lead.description|default:'' }}</textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <a href="{% url 'crm_lead_list' %}" class="btn btn-light btn-sm">Cancel</a>
+                    <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm">
+                        <i class="fa-solid fa-check me-1"></i>{% if is_create %}Save Lead{% else %}Update Lead{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

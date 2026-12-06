@@ -1,0 +1,95 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Follow-ups — SocialReach AI{% endblock %}
+{% block page_title %}Follow-up Management{% endblock %}
+{% block breadcrumb_item %}Follow-ups{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'crm_followup_create' %}" class="btn btn-primary btn-sm shadow-sm"><i class="fa-solid fa-plus me-1"></i>New Follow-up</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-warning">
+            <span class="text-muted small">Pending Today</span>
+            <h4 class="fw-bold my-1 text-dark">{{ today_followups.count }}</h4>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-info">
+            <span class="text-muted small">Upcoming</span>
+            <h4 class="fw-bold my-1 text-dark">{{ upcoming_followups.count }}</h4>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-danger">
+            <span class="text-muted small">Overdue / Missed</span>
+            <h4 class="fw-bold my-1 text-danger">{{ overdue_followups.count }}</h4>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-success">
+            <span class="text-muted small">Completed</span>
+            <h4 class="fw-bold my-1 text-success">{{ completed_followups.count }}</h4>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th>Title & Activity</th>
+                    <th>Related To</th>
+                    <th>Scheduled Date</th>
+                    <th>Priority</th>
+                    <th>Assigned To</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="small">
+                {% for fu in all_followups %}
+                <tr>
+                    <td>
+                        <span class="fw-bold text-dark d-block">{{ fu.title }}</span>
+                        <span class="text-muted" style="font-size: 0.72rem;"><i class="fa-solid fa-phone me-1"></i>{{ fu.get_followup_type_display }}</span>
+                    </td>
+                    <td>
+                        {% if fu.lead %}<a href="{% url 'crm_lead_detail' fu.lead.pk %}" class="fw-semibold text-primary">{{ fu.lead.name }} (Lead)</a>
+                        {% elif fu.customer %}<a href="{% url 'crm_customer_detail' fu.customer.pk %}" class="fw-semibold text-dark">{{ fu.customer.name }}</a>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>
+                        <span class="text-dark">{{ fu.scheduled_date }}</span>
+                        {% if fu.scheduled_time %}<span class="text-muted small d-block">{{ fu.scheduled_time }}</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if fu.priority == 'HIGH' %}<span class="badge bg-danger">High</span>
+                        {% elif fu.priority == 'MEDIUM' %}<span class="badge bg-warning text-dark">Medium</span>
+                        {% else %}<span class="badge bg-secondary">Low</span>{% endif %}
+                    </td>
+                    <td>{{ fu.assigned_to.get_full_name|default:fu.assigned_to.email|default:"Unassigned" }}</td>
+                    <td>
+                        {% if fu.status == 'COMPLETED' %}<span class="badge bg-success">Done</span>
+                        {% elif fu.status == 'MISSED' %}<span class="badge bg-danger">Missed</span>
+                        {% else %}<span class="badge bg-warning text-dark">Pending</span>{% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if fu.status == 'PENDING' %}
+                        <form method="post" action="{% url 'crm_followup_complete' fu.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-light text-success" title="Mark Done"><i class="fa-solid fa-check"></i></button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No follow-ups recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

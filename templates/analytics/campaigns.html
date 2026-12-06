@@ -1,0 +1,15 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Campaign Analytics — {{ business.name }}{% endblock %}
+{% block page_title %}Campaign Analytics{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="campaigns" %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Total Campaigns</span><h3 class="fw-bold mt-1">{{ stats.total_campaigns }}</h3><span class="small text-muted">Completed: {{ stats.completed_campaigns }} &bull; Failed: {{ stats.failed_campaigns }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">API Accepted (Sent)</span><h3 class="fw-bold mt-1">{{ stats.accepted_messages }}</h3><span class="small text-muted">Eligible recipients: {{ stats.eligible_recipients }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Delivered / Read</span><h3 class="fw-bold mt-1 text-success">{{ stats.delivered_messages }} / {{ stats.read_messages }}</h3><span class="small text-muted">Where supported by channel</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Opt-Outs &amp; Suppressed</span><h3 class="fw-bold mt-1 text-warning">{{ stats.opt_outs }} / {{ stats.active_suppressions }}</h3><span class="small text-muted">Conversions: {{ stats.conversion_count }} ({{ stats.conversion_revenue }})</span></div></div>
+    </div>
+</div>
+{% endblock %}

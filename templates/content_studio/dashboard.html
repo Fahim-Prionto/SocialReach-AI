@@ -1,0 +1,164 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Content Studio — {{ business.name }}{% endblock %}
+{% block page_title %}Content Studio &amp; Social Scheduler{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="dashboard" %}
+
+    {% if studio_settings.is_publishing_suspended %}
+    <div class="alert alert-danger d-flex align-items-center mb-4">
+        <i class="fa-solid fa-ban me-2 fa-lg"></i>
+        <div>
+            <strong>Publishing Suspended:</strong> {{ studio_settings.suspension_reason|default:"Super Admin has paused outbound social publishing for this workspace." }}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- KPI Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="text-muted small fw-semibold text-uppercase">Connected Accounts</span>
+                <h3 class="fw-bold mt-2 mb-0">{{ summary.publishable_accounts_count }} / {{ summary.connected_accounts_count }}</h3>
+                <span class="small text-muted">Publish-ready pages/IG</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="text-muted small fw-semibold text-uppercase">Scheduled</span>
+                <h3 class="fw-bold mt-2 mb-0 text-primary">{{ summary.scheduled_count }}</h3>
+                <span class="small text-muted">{{ summary.upcoming_7d_count }} in next 7 days</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="text-muted small fw-semibold text-uppercase">Pending Approval</span>
+                <h3 class="fw-bold mt-2 mb-0 text-warning">{{ summary.pending_approval_count }}</h3>
+                <span class="small text-muted">Awaiting reviewer</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="text-muted small fw-semibold text-uppercase">Published</span>
+                <h3 class="fw-bold mt-2 mb-0 text-success">{{ summary.published_count }}</h3>
+                <span class="small text-muted">Completed posts</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="text-muted small fw-semibold text-uppercase">Drafts</span>
+                <h3 class="fw-bold mt-2 mb-0 text-secondary">{{ summary.draft_count }}</h3>
+                <span class="small text-muted">Work in progress</span>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="text-muted small fw-semibold text-uppercase">Failed</span>
+                <h3 class="fw-bold mt-2 mb-0 text-danger">{{ summary.failed_count }}</h3>
+                <span class="small text-muted">Need inspection</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Upcoming Scheduled -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3">
+                    <h6 class="fw-bold mb-0"><i class="fa-solid fa-clock text-primary me-2"></i>Upcoming Scheduled Posts</h6>
+                    <a href="{% url 'content_studio_calendar' %}" class="btn btn-sm btn-outline-primary">Open Calendar</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for post in summary.upcoming_posts %}
+                        <a href="{% url 'content_studio_post_detail' post.id %}" class="list-group-item list-group-item-action py-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-semibold">{{ post.title }}</div>
+                                    <div class="small text-muted">{{ post.base_caption|truncatechars:85 }}</div>
+                                    <div class="mt-1 d-flex flex-wrap gap-1">
+                                        {% for t in post.targets.all %}
+                                        <span class="badge bg-light text-dark border">
+                                            {% if t.platform == 'FACEBOOK' %}<i class="fa-brands fa-facebook text-primary"></i>{% else %}<i class="fa-brands fa-instagram text-danger"></i>{% endif %}
+                                            {{ t.channel_connection.display_name }}
+                                        </span>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                                <span class="badge bg-primary-subtle text-primary">{{ post.scheduled_at|date:"M d, H:i" }}</span>
+                            </div>
+                        </a>
+                        {% empty %}
+                        <div class="p-4 text-center text-muted">
+                            No posts scheduled for the next 7 days.
+                            <div class="mt-2"><a href="{% url 'content_studio_composer' %}" class="btn btn-sm btn-primary">Schedule a Post</a></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Account Readiness & Recent Activity -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-3">
+                    <h6 class="fw-bold mb-0"><i class="fa-solid fa-plug-circle-check text-success me-2"></i>Connected Publishing Accounts</h6>
+                    <a href="{% url 'content_studio_accounts' %}" class="btn btn-sm btn-outline-secondary">Manage</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for acc in summary.accounts %}
+                        <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+                            <div>
+                                <div class="fw-semibold">
+                                    {% if acc.platform == 'FACEBOOK' %}<i class="fa-brands fa-facebook text-primary me-1"></i>{% else %}<i class="fa-brands fa-instagram text-danger me-1"></i>{% endif %}
+                                    {{ acc.username_or_name }}
+                                </div>
+                                {% if not acc.can_publish %}
+                                <div class="small text-danger">{{ acc.reason }}</div>
+                                {% else %}
+                                <div class="small text-muted">Formats: {{ acc.supported_formats|join:", " }}</div>
+                                {% endif %}
+                            </div>
+                            {% if acc.can_publish %}
+                            <span class="badge bg-success">Ready</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">{{ acc.permission_status }}</span>
+                            {% endif %}
+                        </div>
+                        {% empty %}
+                        <div class="p-3 text-center text-muted">
+                            No Facebook Page or Instagram Professional accounts connected yet.
+                            <div class="mt-2"><a href="{% url 'content_studio_accounts' %}" class="btn btn-sm btn-outline-primary">Connect Account</a></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            {% if summary.attention_targets %}
+            <div class="card border-0 shadow-sm rounded-3 border-start border-danger border-4">
+                <div class="card-header bg-white border-bottom py-2">
+                    <h6 class="fw-bold text-danger mb-0"><i class="fa-solid fa-triangle-exclamation me-1"></i>Targets Requiring Attention</h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for tgt in summary.attention_targets %}
+                        <a href="{% url 'content_studio_post_detail' tgt.post_id %}" class="list-group-item list-group-item-action py-2">
+                            <div class="d-flex justify-content-between">
+                                <strong class="small">{{ tgt.post.title }} ({{ tgt.platform }})</strong>
+                                <span class="badge bg-danger">{{ tgt.dispatch_outcome|default:tgt.status }}</span>
+                            </div>
+                            <div class="small text-muted">{{ tgt.error_message|truncatechars:100 }}</div>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

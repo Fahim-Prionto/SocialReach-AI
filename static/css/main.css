@@ -1,0 +1,410 @@
+:root {
+    --primary: #6366f1;
+    --primary-hover: #4f46e5;
+    --primary-light: #e0e7ff;
+    --accent: #8b5cf6;
+    --bg-dark: #0f172a;
+    --sidebar-bg: #1e1b4b;
+    --sidebar-hover: #312e81;
+    --text-dark: #1e293b;
+    --text-muted: #64748b;
+    --border-color: #e2e8f0;
+    --card-bg: #ffffff;
+    --body-bg: #f8fafc;
+}
+
+body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--body-bg);
+    color: var(--text-dark);
+    margin: 0;
+    padding: 0;
+}
+
+/* Auth Pages */
+.auth-wrapper {
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    padding: 2rem 1rem;
+}
+
+.auth-card {
+    background: #ffffff;
+    border-radius: 1rem;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--border-color);
+    width: 100%;
+    max-width: 460px;
+    padding: 2.5rem;
+}
+
+.auth-card.auth-card-wide {
+    max-width: 580px;
+}
+
+/* Buttons & Inputs */
+.btn-primary {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    font-weight: 500;
+    padding: 0.625rem 1.25rem;
+    border-radius: 0.5rem;
+    transition: all 0.2s ease-in-out;
+}
+
+.btn-primary:hover, .btn-primary:focus {
+    background-color: var(--primary-hover);
+    border-color: var(--primary-hover);
+}
+
+.form-control, .form-select {
+    border-radius: 0.5rem;
+    border-color: var(--border-color);
+    padding: 0.625rem 0.875rem;
+    font-size: 0.95rem;
+}
+
+.form-control:focus, .form-select:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.2);
+}
+
+/* Dashboard Layout */
+.dashboard-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 260px;
+    background-color: var(--sidebar-bg);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1000;
+    transition: transform 0.3s ease;
+}
+
+.sidebar-brand {
+    padding: 1.5rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-brand h5 {
+    margin: 0;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+}
+
+.sidebar-nav {
+    padding: 1rem 0;
+    flex-grow: 1;
+    overflow-y: auto;
+}
+
+.sidebar-nav .nav-link {
+    color: rgba(255, 255, 255, 0.75);
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    font-weight: 500;
+    border-radius: 0.375rem;
+    margin: 0.125rem 0.75rem;
+    transition: all 0.2s ease;
+}
+
+.sidebar-nav .nav-link:hover, .sidebar-nav .nav-link.active {
+    color: #ffffff;
+    background-color: var(--sidebar-hover);
+}
+
+.sidebar-nav .nav-link i {
+    width: 20px;
+    text-align: center;
+}
+
+.sidebar-footer {
+    padding: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.main-content {
+    flex-grow: 1;
+    margin-left: 260px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+/* Topbar */
+.dashboard-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+/* Stat Cards */
+.stat-card {
+    background: #ffffff;
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    border-left: 4px solid var(--primary);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+}
+
+.stat-card-warning {
+    border-left-color: #f59e0b;
+}
+
+.stat-card-success {
+    border-left-color: #10b981;
+}
+
+.stat-card-info {
+    border-left-color: #06b6d4;
+}
+
+.stat-card-danger {
+    border-left-color: #ef4444;
+}
+
+/* Status Badges */
+.badge-status {
+    padding: 0.375rem 0.75rem;
+    border-radius: 9999px;
+    font-weight: 500;
+    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.badge-pending {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.badge-approved {
+    background-color: #d1fae5;
+    color: #065f46;
+}
+
+.badge-rejected {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.badge-suspended {
+    background-color: #f1f5f9;
+    color: #475569;
+}
+
+/* Password Toggle */
+.password-input-group {
+    position: relative;
+}
+
+.password-toggle {
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0.25rem;
+    z-index: 10;
+}
+
+.password-toggle:hover {
+    color: var(--text-dark);
+}
+
+/* Responsive adjustments */
+@media (max-width: 991px) {
+    .sidebar {
+        transform: translateX(-100%);
+    }
+    .sidebar-open .sidebar {
+        transform: translateX(0);
+    }
+    .main-content {
+        margin-left: 0;
+        padding: 1.25rem;
+    }
+}
+
+
+/* ============================================================
+   STEP 3 DASHBOARD EXTENSIONS
+   ============================================================ */
+
+/* Stat Card Extended Variants */
+.stat-card-primary { border-left-color: #6366f1; }
+
+/* Sidebar Overlay for Mobile */
+@media (max-width: 991.98px) {
+    .sidebar-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 1039;
+    }
+    .sidebar-open .sidebar-overlay {
+        display: block;
+    }
+}
+
+/* Table Enhancements */
+.table th {
+    font-weight: 600;
+    font-size: 0.72rem;
+    letter-spacing: 0.05em;
+}
+
+/* Card with Hover */
+.card-hover {
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.card-hover:hover {
+    box-shadow: 0 8px 25px -5px rgba(0, 0, 0, 0.1) !important;
+    transform: translateY(-2px);
+}
+
+/* Topbar Search */
+.topbar-search input.form-control {
+    padding-left: 2.4rem;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    border-color: transparent;
+    font-size: 0.875rem;
+}
+.topbar-search input.form-control:focus {
+    background: #fff;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.15);
+}
+
+/* Notification Dropdown */
+.dropdown-menu .dropdown-header {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+}
+
+/* Breadcrumb Custom Styling */
+.breadcrumb {
+    margin-bottom: 0;
+    font-size: 0.75rem;
+}
+.breadcrumb-item + .breadcrumb-item::before {
+    content: '/';
+    color: #94a3b8;
+}
+
+/* Nav Section Titles in Sidebar */
+.nav-section-title {
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #475569;
+    padding: 0.6rem 0.85rem 0.25rem;
+}
+
+/* Contact Status Badges */
+.badge.bg-success { background-color: #10b981 !important; }
+.badge.bg-warning.text-dark { background-color: #f59e0b !important; color: #1e293b !important; }
+
+/* Chart Containers */
+canvas {
+    max-width: 100%;
+}
+
+/* Module Placeholder Page */
+.module-placeholder-icon {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(99, 102, 241, 0.1);
+    color: #6366f1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.5rem;
+}
+
+/* Progress Bars Custom */
+.progress {
+    border-radius: 9999px;
+    background-color: #e2e8f0;
+}
+.progress-bar {
+    border-radius: 9999px;
+}
+
+/* Form Labels Uniform */
+.form-label.fw-semibold.small {
+    font-size: 0.82rem;
+    margin-bottom: 0.4rem;
+}
+
+/* Input Group Merged Border */
+.input-group .form-control.border-start-0:focus,
+.input-group .form-control.border-end-0:focus {
+    box-shadow: none;
+    border-color: #6366f1;
+}
+.input-group:focus-within .input-group-text {
+    border-color: #6366f1;
+}
+
+/* Unified Inbox Layout — Extended */
+.inbox-container {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+.inbox-channels .channel-btn.active {
+    background: rgba(99, 102, 241, 0.12);
+    color: #4338ca;
+    font-weight: 600;
+}
+
+/* Subscription Progress Labels */
+.subscription-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+/* Responsive Main Viewport */
+@media (max-width: 767.98px) {
+    .main-content-scroll {
+        padding: 1rem;
+    }
+    .topbar-wrapper {
+        padding: 0 1rem;
+    }
+}

@@ -1,0 +1,29 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Platform Settings — Super Admin{% endblock %}
+{% block page_title %}Platform Configuration{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="card border-0 shadow-sm p-4" style="max-width:680px;">
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3"><label class="form-label small fw-semibold">Platform Name</label><input type="text" name="platform_name" value="{{ ps.platform_name }}" class="form-control form-control-sm"></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Support Email</label><input type="email" name="support_email" value="{{ ps.support_email }}" class="form-control form-control-sm"></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Default AI Model</label><input type="text" name="default_ai_model" value="{{ ps.default_ai_model }}" class="form-control form-control-sm"></div>
+            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="allow_public_registration" value="1" {% if ps.allow_public_registration %}checked{% endif %} id="reg"><label class="form-check-label small" for="reg">Allow Public Registration</label></div>
+            <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="require_business_approval" value="1" {% if ps.require_business_approval %}checked{% endif %} id="app"><label class="form-check-label small" for="app">Require Business Approval</label></div>
+            <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="maintenance_mode" value="1" {% if ps.maintenance_mode %}checked{% endif %} id="maint"><label class="form-check-label small text-danger fw-semibold" for="maint">Maintenance Mode</label></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Maintenance Message</label><textarea name="maintenance_message" class="form-control form-control-sm" rows="2">{{ ps.maintenance_message }}</textarea></div>
+            <hr class="my-3">
+            <h6 class="fw-bold mb-2">Website Landing &amp; Subscription Showcase</h6>
+            <div class="mb-2"><label class="form-label small fw-semibold">Announcement Banner (optional)</label><input type="text" name="landing_announcement_banner" value="{{ ps.landing_announcement_banner }}" class="form-control form-control-sm"></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Hero Badge</label><input type="text" name="landing_hero_badge" value="{{ ps.landing_hero_badge }}" class="form-control form-control-sm"></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Hero Title</label><input type="text" name="landing_hero_title" value="{{ ps.landing_hero_title }}" class="form-control form-control-sm"></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Hero Subtitle</label><textarea name="landing_hero_subtitle" class="form-control form-control-sm" rows="2">{{ ps.landing_hero_subtitle }}</textarea></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Primary CTA Button Text</label><input type="text" name="landing_cta_text" value="{{ ps.landing_cta_text }}" class="form-control form-control-sm"></div>
+            <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="landing_show_pricing" value="1" {% if ps.landing_show_pricing %}checked{% endif %} id="show_pricing"><label class="form-check-label small" for="show_pricing">Show Subscription Plans on Public Landing Page</label></div>
+            <button type="submit" class="btn btn-sm btn-primary">Save Settings</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

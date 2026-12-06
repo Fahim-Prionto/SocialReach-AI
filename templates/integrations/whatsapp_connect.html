@@ -1,0 +1,148 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Connect WhatsApp — SocialReach AI{% endblock %}
+{% block page_title %}Connect WhatsApp Number{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-transparent border-0 pt-4 px-4">
+        <div class="d-flex align-items-center gap-3">
+          <div class="rounded-circle d-flex align-items-center justify-content-center"
+               style="width:48px;height:48px;background:#25D366;">
+            <i class="bi bi-whatsapp text-white fs-5"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Connect WhatsApp Business Number</h5>
+            <p class="text-muted small mb-0">Enter your Meta WhatsApp Business Cloud API credentials below.</p>
+          </div>
+        </div>
+      </div>
+      <div class="card-body p-4">
+
+        {% if messages %}
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label for="{{ form.display_name.id_for_label }}" class="form-label fw-semibold">
+              {{ form.display_name.label }}
+            </label>
+            {{ form.display_name }}
+            {% if form.display_name.help_text %}
+              <div class="form-text">{{ form.display_name.help_text }}</div>
+            {% endif %}
+            {% if form.display_name.errors %}
+              <div class="invalid-feedback d-block">{{ form.display_name.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label for="{{ form.waba_id.id_for_label }}" class="form-label fw-semibold">
+                {{ form.waba_id.label }}
+              </label>
+              {{ form.waba_id }}
+              <div class="form-text">{{ form.waba_id.help_text }}</div>
+              {% if form.waba_id.errors %}
+                <div class="invalid-feedback d-block">{{ form.waba_id.errors|join:", " }}</div>
+              {% endif %}
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.phone_number_id.id_for_label }}" class="form-label fw-semibold">
+                {{ form.phone_number_id.label }}
+              </label>
+              {{ form.phone_number_id }}
+              <div class="form-text">{{ form.phone_number_id.help_text }}</div>
+              {% if form.phone_number_id.errors %}
+                <div class="invalid-feedback d-block">{{ form.phone_number_id.errors|join:", " }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="{{ form.display_phone_number.id_for_label }}" class="form-label fw-semibold">
+              {{ form.display_phone_number.label }} <span class="text-muted fw-normal">(optional)</span>
+            </label>
+            {{ form.display_phone_number }}
+            <div class="form-text">{{ form.display_phone_number.help_text }}</div>
+          </div>
+
+          <div class="mb-3">
+            <label for="{{ form.access_token.id_for_label }}" class="form-label fw-semibold">
+              {{ form.access_token.label }}
+              <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">Required</span>
+            </label>
+            <div class="input-group">
+              {{ form.access_token }}
+              <button class="btn btn-outline-secondary" type="button" id="toggleToken">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+            <div class="form-text">{{ form.access_token.help_text }}</div>
+            {% if form.access_token.errors %}
+              <div class="invalid-feedback d-block">{{ form.access_token.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-4">
+            <label for="{{ form.app_secret.id_for_label }}" class="form-label fw-semibold">
+              {{ form.app_secret.label }} <span class="text-muted fw-normal">(optional)</span>
+            </label>
+            {{ form.app_secret }}
+            <div class="form-text">{{ form.app_secret.help_text }}</div>
+          </div>
+
+          <div class="d-flex gap-3">
+            <button type="submit" class="btn btn-success btn-lg flex-grow-1">
+              <i class="bi bi-plug me-2"></i>Connect & Verify
+            </button>
+            <a href="{% url 'whatsapp_integration' %}" class="btn btn-outline-secondary btn-lg">
+              Cancel
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Help Card -->
+    <div class="card border-0 shadow-sm bg-info-subtle">
+      <div class="card-body p-4">
+        <h6 class="fw-bold mb-3"><i class="bi bi-info-circle me-2 text-info"></i>Where to find these credentials</h6>
+        <ol class="mb-0 small text-muted">
+          <li class="mb-2">Go to <strong>Meta for Developers</strong> → Your App → <strong>WhatsApp → API Setup</strong></li>
+          <li class="mb-2">Find your <strong>Phone Number ID</strong> and <strong>WhatsApp Business Account ID</strong></li>
+          <li class="mb-2">Create a <strong>System User</strong> in Meta Business Suite and generate a <strong>permanent access token</strong> with <code>whatsapp_business_messaging</code> permission</li>
+          <li>Set webhook URL to: <code>https://yourdomain.com/webhooks/whatsapp/</code></li>
+        </ol>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+document.getElementById('toggleToken').addEventListener('click', function() {
+  const inp = document.getElementById('{{ form.access_token.id_for_label }}');
+  const icon = this.querySelector('i');
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    icon.className = 'bi bi-eye-slash';
+  } else {
+    inp.type = 'password';
+    icon.className = 'bi bi-eye';
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,292 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Marketing Campaigns — SocialReach AI{% endblock %}
+{% block page_title %}Marketing Campaigns{% endblock %}
+{% block breadcrumb_item %}Campaigns{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'campaign_template_list' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-file-lines"></i>
+        <span>Templates</span>
+    </a>
+    <a href="{% url 'campaign_segment_list' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-users-viewfinder"></i>
+        <span>Segments</span>
+    </a>
+    <a href="{% url 'campaign_suppression_list' %}" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-ban"></i>
+        <span>Opt-Outs</span>
+    </a>
+    {% if is_admin %}
+    <a href="{% url 'campaign_settings' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-gear"></i>
+        <span>Settings</span>
+    </a>
+    {% endif %}
+    {% if can_create %}
+    <a href="{% url 'campaign_create' %}" class="btn btn-primary btn-sm d-flex align-items-center gap-1.5 shadow-sm">
+        <i class="fa-solid fa-plus"></i>
+        <span>New Campaign</span>
+    </a>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<!-- KPI Hero Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-2">
+        <div class="p-3 bg-white rounded-3 shadow-sm border-start border-4 border-primary h-100">
+            <span class="text-muted small fw-semibold text-uppercase d-block">Total Campaigns</span>
+            <h3 class="fw-bold mb-0 text-dark mt-2">{{ summary.total_campaigns }}</h3>
+            <span class="text-muted" style="font-size: 0.75rem;">All time</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="p-3 bg-white rounded-3 shadow-sm border-start border-4 border-warning h-100">
+            <span class="text-muted small fw-semibold text-uppercase d-block">Scheduled</span>
+            <h3 class="fw-bold mb-0 text-warning mt-2">{{ summary.scheduled_count }}</h3>
+            <span class="text-muted" style="font-size: 0.75rem;">Awaiting send</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="p-3 bg-white rounded-3 shadow-sm border-start border-4 border-info h-100">
+            <span class="text-muted small fw-semibold text-uppercase d-block">Sending / Active</span>
+            <h3 class="fw-bold mb-0 text-info mt-2">{{ summary.active_count }}</h3>
+            <span class="text-muted" style="font-size: 0.75rem;">In progress</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="p-3 bg-white rounded-3 shadow-sm border-start border-4 border-success h-100">
+            <span class="text-muted small fw-semibold text-uppercase d-block">Messages Sent</span>
+            <h3 class="fw-bold mb-0 text-success mt-2">{{ summary.sent_count }}</h3>
+            <span class="text-muted" style="font-size: 0.75rem;">Provider accepted</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="p-3 bg-white rounded-3 shadow-sm border-start border-4 border-teal h-100" style="border-left-color: #20c997 !important;">
+            <span class="text-muted small fw-semibold text-uppercase d-block">Delivery Rate</span>
+            <h3 class="fw-bold mb-0 text-dark mt-2">{{ summary.delivery_rate }}%</h3>
+            <span class="text-success small fw-semibold"><i class="fa-solid fa-check-double me-1"></i>{{ summary.delivered_count }} delivered</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="p-3 bg-white rounded-3 shadow-sm border-start border-4 border-purple h-100" style="border-left-color: #6f42c1 !important;">
+            <span class="text-muted small fw-semibold text-uppercase d-block">Read / Open Rate</span>
+            <h3 class="fw-bold mb-0 text-dark mt-2">{{ summary.read_rate }}%</h3>
+            <span class="text-muted small"><i class="fa-solid fa-envelope-open me-1"></i>{{ summary.read_count }} read</span>
+        </div>
+    </div>
+</div>
+
+<!-- Quota & Channel Performance Row -->
+<div class="row g-3 mb-4">
+    <!-- Monthly Quota Meter -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-3 h-100 p-3 bg-white">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-gauge-high text-primary me-2"></i>Monthly Broadcast Quota</h6>
+                <span class="badge bg-light text-dark border">{{ settings.messages_sent_this_month }} / {{ settings.monthly_message_quota }}</span>
+            </div>
+            <p class="text-muted small mb-3">Track message usage against your monthly plan limit to prevent broadcast interruption.</p>
+            {% widthratio settings.messages_sent_this_month settings.monthly_message_quota 100 as quota_pct %}
+            <div class="progress mb-2" style="height: 10px;">
+                <div class="progress-bar {% if quota_pct|add:'0' > 85 %}bg-danger{% elif quota_pct|add:'0' > 65 %}bg-warning{% else %}bg-primary{% endif %}"
+                     role="progressbar" style="width: {{ quota_pct }}%;"></div>
+            </div>
+            <div class="d-flex justify-content-between small text-muted">
+                <span>{{ quota_pct }}% Consumed</span>
+                <span>{{ settings.remaining_quota }} Remaining</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Channel Performance Summary -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-3 h-100 p-3 bg-white">
+            <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-network-wired text-info me-2"></i>Performance by Connected Channel</h6>
+            {% if channel_breakdown %}
+            <div class="row g-2">
+                {% for ch in channel_breakdown %}
+                <div class="col-md-4">
+                    <div class="p-2.5 rounded-3 border bg-light">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="fw-bold text-dark">
+                                {% if ch.channel_type == 'WHATSAPP' %}<i class="fa-brands fa-whatsapp text-success me-1"></i>WhatsApp{% elif ch.channel_type == 'FACEBOOK' %}<i class="fa-brands fa-facebook-messenger text-primary me-1"></i>Messenger{% elif ch.channel_type == 'INSTAGRAM' %}<i class="fa-brands fa-instagram text-danger me-1"></i>Instagram{% else %}{{ ch.channel_type }}{% endif %}
+                            </span>
+                            <span class="badge bg-white text-dark border">{{ ch.campaign_count }} campaigns</span>
+                        </div>
+                        <div class="small text-muted d-flex justify-content-between">
+                            <span>Sent: <strong>{{ ch.sent_count }}</strong></span>
+                            <span>Delivered: <strong>{{ ch.delivery_rate }}%</strong></span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted small mb-0">No campaign broadcasts sent yet. Connect WhatsApp, Messenger, or Instagram to begin broadcasting.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Campaign List Table -->
+<div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+    <div class="card-header bg-white border-0 pt-3 px-3 pb-2">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-bullhorn text-primary me-2"></i>All Campaigns</h6>
+            <!-- Filter Bar -->
+            <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+                <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" style="width: 200px;" placeholder="Search campaigns...">
+                <select name="status" class="form-select form-select-sm" style="width: 140px;">
+                    <option value="">All Statuses</option>
+                    <option value="DRAFT" {% if status_filter == 'DRAFT' %}selected{% endif %}>Draft</option>
+                    <option value="PENDING_APPROVAL" {% if status_filter == 'PENDING_APPROVAL' %}selected{% endif %}>Pending Approval</option>
+                    <option value="SCHEDULED" {% if status_filter == 'SCHEDULED' %}selected{% endif %}>Scheduled</option>
+                    <option value="SENDING" {% if status_filter == 'SENDING' %}selected{% endif %}>Sending</option>
+                    <option value="PAUSED" {% if status_filter == 'PAUSED' %}selected{% endif %}>Paused</option>
+                    <option value="COMPLETED" {% if status_filter == 'COMPLETED' %}selected{% endif %}>Completed</option>
+                    <option value="CANCELLED" {% if status_filter == 'CANCELLED' %}selected{% endif %}>Cancelled</option>
+                </select>
+                <select name="channel" class="form-select form-select-sm" style="width: 140px;">
+                    <option value="">All Channels</option>
+                    <option value="WHATSAPP" {% if channel_filter == 'WHATSAPP' %}selected{% endif %}>WhatsApp</option>
+                    <option value="FACEBOOK" {% if channel_filter == 'FACEBOOK' %}selected{% endif %}>Messenger</option>
+                    <option value="INSTAGRAM" {% if channel_filter == 'INSTAGRAM' %}selected{% endif %}>Instagram</option>
+                </select>
+                <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+                {% if status_filter or channel_filter or search_query %}
+                <a href="{% url 'campaign_dashboard' %}" class="btn btn-link btn-sm text-decoration-none">Clear</a>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase text-muted">
+                <tr>
+                    <th class="ps-3">Campaign</th>
+                    <th>Channel</th>
+                    <th>Type / Objective</th>
+                    <th>Status</th>
+                    <th>Scheduled For</th>
+                    <th>Recipients</th>
+                    <th>Sent</th>
+                    <th>Delivered</th>
+                    <th>Read</th>
+                    <th class="text-end pe-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in campaigns %}
+                <tr>
+                    <td class="ps-3">
+                        <a href="{% url 'campaign_detail' c.pk %}" class="fw-bold text-dark text-decoration-none">{{ c.name }}</a>
+                        {% if c.description %}<div class="text-muted small text-truncate" style="max-width: 220px;">{{ c.description }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if c.channel_type == 'WHATSAPP' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="fa-brands fa-whatsapp me-1"></i>WhatsApp</span>
+                        {% elif c.channel_type == 'FACEBOOK' %}
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="fa-brands fa-facebook-messenger me-1"></i>Messenger</span>
+                        {% elif c.channel_type == 'INSTAGRAM' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="fa-brands fa-instagram me-1"></i>Instagram</span>
+                        {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary">{{ c.channel_type }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border">{{ c.get_campaign_type_display }}</span>
+                    </td>
+                    <td>
+                        {% if c.status == 'DRAFT' %}<span class="badge bg-secondary">Draft</span>
+                        {% elif c.status == 'PENDING_APPROVAL' %}<span class="badge bg-warning text-dark"><i class="fa-solid fa-clock me-1"></i>Pending Approval</span>
+                        {% elif c.status == 'SCHEDULED' %}<span class="badge bg-info text-dark"><i class="fa-solid fa-calendar me-1"></i>Scheduled</span>
+                        {% elif c.status == 'SENDING' %}<span class="badge bg-primary"><i class="fa-solid fa-spinner fa-spin me-1"></i>Sending</span>
+                        {% elif c.status == 'PAUSED' %}<span class="badge bg-warning text-dark"><i class="fa-solid fa-pause me-1"></i>Paused</span>
+                        {% elif c.status == 'COMPLETED' %}<span class="badge bg-success"><i class="fa-solid fa-check me-1"></i>Completed</span>
+                        {% elif c.status == 'CANCELLED' %}<span class="badge bg-danger">Cancelled</span>
+                        {% else %}<span class="badge bg-dark">{{ c.status }}</span>{% endif %}
+                    </td>
+                    <td class="small text-muted">
+                        {% if c.scheduled_at %}{{ c.scheduled_at|date:"M d, Y h:i A" }}{% else %}<span class="text-muted">—</span>{% endif %}
+                    </td>
+                    <td><span class="fw-semibold">{{ c.eligible_recipients }}</span> <small class="text-muted">/ {{ c.total_recipients }}</small></td>
+                    <td><span class="fw-semibold text-primary">{{ c.sent_count }}</span></td>
+                    <td>
+                        <span class="fw-semibold text-success">{{ c.delivered_count }}</span>
+                        {% if c.sent_count > 0 %}<small class="text-muted d-block" style="font-size: 0.7rem;">{{ c.delivery_rate }}%</small>{% endif %}
+                    </td>
+                    <td>
+                        <span class="fw-semibold text-purple">{{ c.read_count }}</span>
+                        {% if c.delivered_count > 0 %}<small class="text-muted d-block" style="font-size: 0.7rem;">{{ c.read_rate }}%</small>{% endif %}
+                    </td>
+                    <td class="text-end pe-3">
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">Actions</button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                <li><a class="dropdown-item" href="{% url 'campaign_detail' c.pk %}"><i class="fa-solid fa-eye me-2 text-primary"></i>View Campaign</a></li>
+                                <li><a class="dropdown-item" href="{% url 'campaign_analytics' c.pk %}"><i class="fa-solid fa-chart-line me-2 text-info"></i>Analytics</a></li>
+                                {% if c.is_editable %}
+                                <li><a class="dropdown-item" href="{% url 'campaign_edit' c.pk %}"><i class="fa-solid fa-pen-to-square me-2 text-secondary"></i>Edit Campaign</a></li>
+                                {% endif %}
+                                <li>
+                                    <form method="post" action="{% url 'campaign_duplicate' c.pk %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item"><i class="fa-solid fa-copy me-2 text-muted"></i>Duplicate</button>
+                                    </form>
+                                </li>
+                                {% if c.can_cancel %}
+                                <li>
+                                    <form method="post" action="{% url 'campaign_cancel' c.pk %}" onsubmit="return confirm('Cancel this active campaign?');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item text-danger"><i class="fa-solid fa-ban me-2"></i>Cancel Campaign</button>
+                                    </form>
+                                </li>
+                                {% endif %}
+                                {% if c.status == 'DRAFT' or c.status == 'CANCELLED' %}
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <form method="post" action="{% url 'campaign_delete' c.pk %}" onsubmit="return confirm('Delete this draft permanently?');">
+                                        {% csrf_token %}
+                                        <button type="submit" class="dropdown-item text-danger"><i class="fa-solid fa-trash me-2"></i>Delete</button>
+                                    </form>
+                                </li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center py-5 text-muted">
+                        <i class="fa-solid fa-bullhorn fa-3x mb-3 text-secondary opacity-50"></i>
+                        <p class="mb-2 fw-semibold">No campaigns found.</p>
+                        <p class="small text-muted mb-3">Create your first broadcast campaign to engage your customers across WhatsApp, Messenger, or Instagram.</p>
+                        {% if can_create %}
+                        <a href="{% url 'campaign_create' %}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Create First Campaign</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if campaigns.has_other_pages %}
+    <div class="card-footer bg-white border-top-0 d-flex justify-content-between align-items-center py-3">
+        <span class="small text-muted">Page {{ campaigns.number }} of {{ campaigns.paginator.num_pages }}</span>
+        <ul class="pagination pagination-sm mb-0">
+            {% if campaigns.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ campaigns.previous_page_number }}">Previous</a></li>
+            {% endif %}
+            {% if campaigns.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ campaigns.next_page_number }}">Next</a></li>
+            {% endif %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

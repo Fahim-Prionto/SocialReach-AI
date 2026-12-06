@@ -1,0 +1,351 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Automation & Workflow Builder — SocialReach AI{% endblock %}
+{% block page_title %}Intelligent Automation & Flow Builder{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'automation_templates' %}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+        <i class="fa-solid fa-shapes"></i>
+        <span>Templates</span>
+    </a>
+    <a href="{% url 'automation_executions' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        <span>Executions</span>
+    </a>
+    <button type="button" class="btn btn-primary btn-sm d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#createWorkflowModal">
+        <i class="fa-solid fa-plus"></i>
+        <span>New Workflow</span>
+    </button>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+
+    <!-- Top KPI Cards Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Active Workflows</span>
+                    <div class="rounded-circle bg-success bg-opacity-10 text-success p-2">
+                        <i class="fa-solid fa-play fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ active_workflows }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">of {{ total_workflows }} total workflows</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Executions Today</span>
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2">
+                        <i class="fa-solid fa-bolt fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ executions_today }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ total_executions }} lifetime runs</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Success Rate</span>
+                    <div class="rounded-circle bg-info bg-opacity-10 text-info p-2">
+                        <i class="fa-solid fa-circle-check fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ success_rate }}%</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ completed_executions }} completed runs</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Failed Executions</span>
+                    <div class="rounded-circle bg-danger bg-opacity-10 text-danger p-2">
+                        <i class="fa-solid fa-triangle-exclamation fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ failed_executions }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ waiting_executions }} waiting / delayed</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Template Showcase Banner -->
+    <div class="card border-0 shadow-sm rounded-3 bg-primary bg-gradient text-white p-4 mb-4">
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <h5 class="fw-bold mb-1"><i class="fa-solid fa-wand-magic-sparkles me-2"></i>Visual Drag-and-Drop Workflow Builder</h5>
+                <p class="mb-0 text-white-50">Automate customer support, lead qualification, and order updates across WhatsApp, Facebook Messenger, and Instagram Direct with zero code.</p>
+            </div>
+            <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+                <a href="{% url 'automation_templates' %}" class="btn btn-light text-primary fw-semibold btn-sm px-3 py-2 shadow-sm">
+                    <i class="fa-solid fa-layer-group me-1"></i>Explore Templates
+                </a>
+                <button type="button" class="btn btn-outline-light btn-sm px-3 py-2 ms-2" data-bs-toggle="modal" data-bs-target="#createWorkflowModal">
+                    <i class="fa-solid fa-plus me-1"></i>Build Custom
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <!-- Recent Workflows -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                <div class="card-header bg-white border-0 pt-4 px-4 pb-2 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-diagram-project text-primary me-2"></i>Your Workflows</h6>
+                    <a href="{% url 'automation_workflows' %}" class="small text-decoration-none text-primary fw-semibold">View All ({{ total_workflows }})</a>
+                </div>
+                <div class="card-body px-4 pb-4 pt-2">
+                    {% if recent_workflows %}
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light small text-muted">
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Trigger</th>
+                                        <th>Status</th>
+                                        <th>Runs</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for wf in recent_workflows %}
+                                    <tr>
+                                        <td>
+                                            <a href="{% url 'automation_workflow_builder' wf.id %}" class="fw-bold text-dark text-decoration-none">
+                                                {{ wf.name }}
+                                            </a>
+                                            {% if wf.description %}
+                                                <div class="small text-muted text-truncate" style="max-width: 200px;">{{ wf.description }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-secondary-subtle text-secondary small">
+                                                {{ wf.get_trigger_type_display }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if wf.status == 'ACTIVE' %}
+                                                <span class="badge bg-success-subtle text-success">Active</span>
+                                            {% elif wf.status == 'PAUSED' %}
+                                                <span class="badge bg-warning-subtle text-warning">Paused</span>
+                                            {% else %}
+                                                <span class="badge bg-secondary-subtle text-secondary">Draft</span>
+                                            {% endif %}
+                                        </td>
+                                        <td><span class="fw-semibold">{{ wf.execution_count }}</span></td>
+                                        <td class="text-end">
+                                            <a href="{% url 'automation_workflow_builder' wf.id %}" class="btn btn-outline-primary btn-sm me-1" title="Open Builder">
+                                                <i class="fa-solid fa-pen-to-square"></i>
+                                            </a>
+                                            <form method="post" action="{% url 'automation_workflow_toggle_status' wf.id %}" class="d-inline">
+                                                {% csrf_token %}
+                                                {% if wf.status == 'ACTIVE' %}
+                                                    <button type="submit" class="btn btn-outline-warning btn-sm" title="Pause">
+                                                        <i class="fa-solid fa-pause"></i>
+                                                    </button>
+                                                {% else %}
+                                                    <button type="submit" class="btn btn-outline-success btn-sm" title="Activate">
+                                                        <i class="fa-solid fa-play"></i>
+                                                    </button>
+                                                {% endif %}
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-wand-magic-sparkles fs-2 mb-2 text-primary opacity-50"></i>
+                            <h6 class="fw-bold">No workflows created yet</h6>
+                            <p class="small mb-3">Create your first automated customer workflow or pick a template.</p>
+                            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createWorkflowModal">
+                                <i class="fa-solid fa-plus me-1"></i>Create First Workflow
+                            </button>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Channel Breakdown & Usage -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100 p-4">
+                <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Channel Automation Distribution</h6>
+                
+                <div class="vstack gap-3 mb-4">
+                    {% for ch, count in channel_stats.items %}
+                    <div>
+                        <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span>
+                                {% if ch == 'WHATSAPP' %}
+                                    <i class="fa-brands fa-whatsapp text-success me-1"></i>WhatsApp
+                                {% elif ch == 'FACEBOOK' %}
+                                    <i class="fa-brands fa-facebook-messenger text-primary me-1"></i>Messenger
+                                {% elif ch == 'INSTAGRAM' %}
+                                    <i class="fa-brands fa-instagram text-danger me-1"></i>Instagram
+                                {% else %}
+                                    <i class="fa-solid fa-globe text-secondary me-1"></i>{{ ch }}
+                                {% endif %}
+                            </span>
+                            <span>{{ count }} runs</span>
+                        </div>
+                        <div class="progress" style="height: 6px;">
+                            <div class="progress-bar {% if ch == 'WHATSAPP' %}bg-success{% elif ch == 'FACEBOOK' %}bg-primary{% elif ch == 'INSTAGRAM' %}bg-danger{% else %}bg-secondary{% endif %}" style="width: {% widthratio count total_executions|default:1 100 %}%;"></div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted small text-center my-3">No executions recorded yet.</p>
+                    {% endfor %}
+                </div>
+
+                <hr class="text-muted opacity-25">
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-semibold text-dark">Monthly Execution Quota</span>
+                    <span class="small text-muted">{{ total_executions }} / {{ auto_settings.max_monthly_executions }}</span>
+                </div>
+                <div class="progress mb-3" style="height: 6px;">
+                    <div class="progress-bar bg-info" style="width: {% widthratio total_executions auto_settings.max_monthly_executions 100 %}%;"></div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="small fw-semibold text-dark">Active Workflows Quota</span>
+                    <span class="small text-muted">{{ active_workflows }} / {{ auto_settings.max_active_workflows }}</span>
+                </div>
+                <div class="progress" style="height: 6px;">
+                    <div class="progress-bar bg-success" style="width: {% widthratio active_workflows auto_settings.max_active_workflows 100 %}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Executions & Failure Diagnostics -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Recent Workflow Executions</h6>
+            <a href="{% url 'automation_executions' %}" class="small text-decoration-none text-primary fw-semibold">View All Logs</a>
+        </div>
+
+        {% if recent_executions %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted">
+                        <tr>
+                            <th>Execution ID</th>
+                            <th>Workflow</th>
+                            <th>Channel</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th>Started</th>
+                            <th>Duration</th>
+                            <th class="text-end">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ex in recent_executions %}
+                        <tr>
+                            <td><code>#{{ ex.id }}</code></td>
+                            <td><strong class="text-dark">{{ ex.workflow.name }}</strong></td>
+                            <td>
+                                {% if ex.channel == 'WHATSAPP' %}
+                                    <span class="badge bg-success-subtle text-success"><i class="fa-brands fa-whatsapp me-1"></i>WhatsApp</span>
+                                {% elif ex.channel == 'FACEBOOK' %}
+                                    <span class="badge bg-primary-subtle text-primary"><i class="fa-brands fa-facebook-messenger me-1"></i>Messenger</span>
+                                {% elif ex.channel == 'INSTAGRAM' %}
+                                    <span class="badge bg-danger-subtle text-danger"><i class="fa-brands fa-instagram me-1"></i>Instagram</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary">{{ ex.channel|default:"General" }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ ex.contact.full_name|default:"—" }}</td>
+                            <td>
+                                {% if ex.status == 'COMPLETED' %}
+                                    <span class="badge bg-success-subtle text-success"><i class="fa-solid fa-check me-1"></i>Completed</span>
+                                {% elif ex.status == 'FAILED' %}
+                                    <span class="badge bg-danger-subtle text-danger"><i class="fa-solid fa-circle-xmark me-1"></i>Failed</span>
+                                {% elif ex.status == 'RUNNING' %}
+                                    <span class="badge bg-primary-subtle text-primary"><i class="fa-solid fa-spinner fa-spin me-1"></i>Running</span>
+                                {% elif ex.status == 'WAITING' %}
+                                    <span class="badge bg-warning-subtle text-warning"><i class="fa-solid fa-clock me-1"></i>Waiting</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary">{{ ex.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">{{ ex.started_at|date:"M d, H:i" }}</td>
+                            <td class="small text-muted">{{ ex.duration_seconds }}s</td>
+                            <td class="text-end">
+                                <a href="{% url 'automation_execution_detail' ex.id %}" class="btn btn-light border btn-sm">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center py-4 text-muted small">
+                <i class="fa-solid fa-terminal fs-3 mb-2 opacity-50"></i>
+                <p>No executions have run yet. Trigger your first workflow from the Unified Inbox or run a builder simulation test.</p>
+            </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<!-- Create Workflow Modal -->
+<div class="modal fade" id="createWorkflowModal" tabindex="-1" aria-labelledby="createWorkflowModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form method="post" action="{% url 'automation_workflow_create' %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="createWorkflowModalLabel">Create Automation Workflow</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Workflow Name</label>
+                        <input type="text" name="name" class="form-control" placeholder="e.g. VIP Customer Auto-Responder" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Description</label>
+                        <textarea name="description" class="form-control" rows="2" placeholder="Briefly describe what this automation accomplishes..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Primary Trigger Event</label>
+                        <select name="trigger_type" class="form-select">
+                            <option value="trigger.new_message">New Inbound Message (Any Channel)</option>
+                            <option value="trigger.whatsapp_message">New WhatsApp Message</option>
+                            <option value="trigger.messenger_message">New Facebook Messenger Message</option>
+                            <option value="trigger.instagram_message">New Instagram Message</option>
+                            <option value="trigger.keyword_detected">Keyword Detected</option>
+                            <option value="trigger.intent_detected">Customer Intent Detected</option>
+                            <option value="trigger.sentiment_detected">Customer Sentiment Detected</option>
+                            <option value="trigger.contact_created">New Contact Created</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary px-3">
+                        <i class="fa-solid fa-arrow-right me-1"></i>Launch Builder
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

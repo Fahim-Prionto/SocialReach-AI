@@ -1,0 +1,49 @@
+{% extends "base_dashboard.html" %}
+{% block title %}AI Analytics — {{ business.name }}{% endblock %}
+{% block page_title %}AI Intelligence Analytics{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="ai" %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">AI Auto-Replies</span><h3 class="fw-bold mt-1">{{ stats.ai_generated_replies }}</h3><span class="small text-muted">Assisted suggestions: {{ stats.ai_assisted_replies }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">AI-Handled vs Handoffs</span><h3 class="fw-bold mt-1">{{ stats.ai_handled_conversations }} / {{ stats.human_handoffs }}</h3></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Tokens &amp; Est. Cost</span><h3 class="fw-bold mt-1">{{ stats.total_tokens }}</h3><span class="small text-muted">${{ stats.estimated_cost_usd }} USD</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Feedback (Helpful / Unhelpful)</span><h3 class="fw-bold mt-1">{{ stats.feedback_helpful }} / {{ stats.feedback_unhelpful }}</h3><span class="small text-muted">Failure rate: {{ stats.failure_rate }}%</span></div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-2">Usage by Model</h6>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Model</th><th>Calls</th><th>Tokens</th><th>Cost (USD)</th></tr></thead>
+                    <tbody>
+                        {% for m in stats.by_model %}
+                        <tr><td>{{ m.provider }} / {{ m.model }}</td><td>{{ m.calls }}</td><td>{{ m.tokens }}</td><td>${{ m.cost }}</td></tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted text-center">No AI usage recorded.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-2">Intent &amp; Sentiment</h6>
+                <p class="small text-muted mb-2">Avg Intent Confidence: <strong>{{ stats.avg_intent_confidence|default:"—" }}</strong></p>
+                <div class="small">
+                    {% for i in stats.intent_distribution %}
+                    <span class="badge bg-light text-dark border me-1 mb-1">{{ i.detected_intent }}: {{ i.total }}</span>
+                    {% empty %}<span class="text-muted">No intent analyses yet.</span>{% endfor %}
+                </div>
+                <div class="small mt-2">
+                    {% for s in stats.sentiment_distribution %}
+                    <span class="badge bg-secondary me-1">{{ s.detected_sentiment }}: {{ s.total }}</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

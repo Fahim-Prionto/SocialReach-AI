@@ -1,0 +1,210 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Super Admin Dashboard — SocialReach AI{% endblock %}
+{% block page_title %}Platform Administration{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'superadmin_ai_analytics' %}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+    <i class="fa-solid fa-brain"></i>
+    <span>AI Analytics & Governance</span>
+</a>
+<a href="{% url 'superadmin_businesses' %}?status=PENDING" class="btn btn-warning btn-sm d-flex align-items-center gap-2">
+    <i class="fa-solid fa-bell"></i>
+    <span>Pending Approvals ({{ businesses_by_status.pending }})</span>
+</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card-info">
+            <div class="text-muted small fw-semibold text-uppercase">Total Users</div>
+            <h3 class="fw-bold my-1">{{ total_users }}</h3>
+            <span class="small text-muted"><i class="fa-solid fa-users me-1"></i>Registered users</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card-warning">
+            <div class="text-muted small fw-semibold text-uppercase">Pending Review</div>
+            <h3 class="fw-bold my-1">{{ businesses_by_status.pending }}</h3>
+            <span class="small text-warning"><i class="fa-solid fa-clock me-1"></i>Require action</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card-success">
+            <div class="text-muted small fw-semibold text-uppercase">Approved Businesses</div>
+            <h3 class="fw-bold my-1">{{ businesses_by_status.approved }}</h3>
+            <span class="small text-success"><i class="fa-solid fa-circle-check me-1"></i>Active</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card-primary">
+            <div class="text-muted small fw-semibold text-uppercase">Total Organizations</div>
+            <h3 class="fw-bold my-1">{{ businesses_by_status.total }}</h3>
+            <span class="small text-muted"><i class="fa-solid fa-building me-1"></i>All businesses</span>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Recent Business Registrations</h5>
+        <a href="{% url 'superadmin_businesses' %}" class="small text-decoration-none">View All Businesses</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Business</th>
+                    <th>Owner</th>
+                    <th>Status</th>
+                    <th>Registered</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in recent_businesses %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ b.name }}</div>
+                        <div class="small text-muted">{{ b.email }}</div>
+                    </td>
+                    <td>
+                        <div>{{ b.owner.get_full_name }}</div>
+                        <div class="small text-muted">{{ b.owner.email }}</div>
+                    </td>
+                    <td>
+                        {% if b.status == 'PENDING' %}
+                            <span class="badge-status badge-pending"><i class="fa-solid fa-clock"></i> Pending</span>
+                        {% elif b.status == 'APPROVED' %}
+                            <span class="badge-status badge-approved"><i class="fa-solid fa-check"></i> Approved</span>
+                        {% elif b.status == 'REJECTED' %}
+                            <span class="badge-status badge-rejected"><i class="fa-solid fa-xmark"></i> Rejected</span>
+                        {% else %}
+                            <span class="badge-status badge-suspended"><i class="fa-solid fa-pause"></i> Suspended</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ b.created_at|date:"M d, Y" }}</td>
+                    <td class="text-end">
+                        <a href="{% url 'superadmin_business_detail' pk=b.pk %}" class="btn btn-sm btn-outline-primary">
+                            Review
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">No businesses registered yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Social Media & Messaging Integrations Overview -->
+<div class="card border-0 shadow-sm p-4 mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">
+            <i class="fa-solid fa-plug text-primary me-2"></i>Social Media & Messaging Platform Status
+        </h5>
+        <span class="small text-muted">Platform-wide health & active connections</span>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-2">
+            <div class="p-3 bg-light rounded text-center border">
+                <i class="fa-brands fa-whatsapp text-success fs-4 mb-1"></i>
+                <div class="text-muted small fw-semibold">WhatsApp Lines</div>
+                <h4 class="fw-bold mb-0 text-success">{{ integration_stats.total_whatsapp }}</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="p-3 bg-light rounded text-center border">
+                <i class="fa-brands fa-facebook text-primary fs-4 mb-1"></i>
+                <div class="text-muted small fw-semibold">Facebook Pages</div>
+                <h4 class="fw-bold mb-0 text-primary">{{ integration_stats.total_fb_pages }}</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="p-3 bg-light rounded text-center border">
+                <i class="fa-brands fa-facebook-messenger text-info fs-4 mb-1"></i>
+                <div class="text-muted small fw-semibold">Messenger Enabled</div>
+                <h4 class="fw-bold mb-0 text-info">{{ integration_stats.total_fb_pages }}</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="p-3 bg-light rounded text-center border">
+                <i class="fa-brands fa-instagram text-danger fs-4 mb-1"></i>
+                <div class="text-muted small fw-semibold">Instagram Accounts</div>
+                <h4 class="fw-bold mb-0 text-danger">{{ integration_stats.total_ig_accounts }}</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="p-3 bg-light rounded text-center border">
+                <i class="fa-solid fa-triangle-exclamation text-warning fs-4 mb-1"></i>
+                <div class="text-muted small fw-semibold">Require Attention</div>
+                <h4 class="fw-bold mb-0 text-warning">{{ integration_stats.reconnection_required }}</h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="p-3 bg-light rounded text-center border">
+                <i class="fa-solid fa-bolt text-danger fs-4 mb-1"></i>
+                <div class="text-muted small fw-semibold">Webhook Failures</div>
+                <h4 class="fw-bold mb-0 text-danger">{{ integration_stats.webhook_failures }}</h4>
+            </div>
+        </div>
+    </div>
+
+    {% if recent_connections %}
+    <h6 class="fw-bold small text-muted text-uppercase mb-2">Recent Channel Connections</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th>Channel</th>
+                    <th>Account / Label</th>
+                    <th>Business</th>
+                    <th>Status</th>
+                    <th>Connected</th>
+                    <th>Last Verified</th>
+                </tr>
+            </thead>
+            <tbody class="small">
+                {% for conn in recent_connections %}
+                <tr>
+                    <td>
+                        {% if conn.channel_type == 'WHATSAPP' %}
+                            <i class="fa-brands fa-whatsapp text-success me-1"></i> WhatsApp
+                        {% elif conn.channel_type == 'FACEBOOK' %}
+                            <i class="fa-brands fa-facebook text-primary me-1"></i> Facebook
+                        {% elif conn.channel_type == 'INSTAGRAM' %}
+                            <i class="fa-brands fa-instagram text-danger me-1"></i> Instagram
+                        {% else %}
+                            {{ conn.channel_type }}
+                        {% endif %}
+                    </td>
+                    <td class="fw-semibold">{{ conn.display_name }}</td>
+                    <td>{{ conn.business.name }}</td>
+                    <td>
+                        {% if conn.status == 'CONNECTED' %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">Connected</span>
+                        {% elif conn.status == 'ERROR' %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Error</span>
+                        {% elif conn.status == 'DISCONNECTED' %}
+                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Disconnected</span>
+                        {% else %}
+                            <span class="badge bg-secondary">{{ conn.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-muted">{{ conn.created_at|date:"M d, Y" }}</td>
+                    <td class="text-muted">{{ conn.last_verified_at|date:"M d, H:i"|default:"Never" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

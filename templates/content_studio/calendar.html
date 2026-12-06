@@ -1,0 +1,188 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Content Calendar — {{ business.name }}{% endblock %}
+{% block page_title %}Content Calendar &amp; Scheduler{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="calendar" %}
+
+    <!-- Calendar Toolbar -->
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body py-3">
+            <form method="get" class="row g-2 align-items-center">
+                <input type="hidden" name="view" value="{{ cal.view_mode }}">
+                <div class="col-auto">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a href="?view={{ cal.view_mode }}&date={{ cal.prev_date }}&tz={{ cal.timezone }}&platform={{ platform_filter }}&status={{ status_filter }}" class="btn btn-outline-secondary" title="Previous">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </a>
+                        <a href="?view={{ cal.view_mode }}&tz={{ cal.timezone }}&platform={{ platform_filter }}&status={{ status_filter }}" class="btn btn-outline-secondary">Today</a>
+                        <a href="?view={{ cal.view_mode }}&date={{ cal.next_date }}&tz={{ cal.timezone }}&platform={{ platform_filter }}&status={{ status_filter }}" class="btn btn-outline-secondary" title="Next">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </a>
+                    </div>
+                    <span class="ms-2 fw-bold">{{ cal.reference_date|date:"F Y" }}</span>
+                </div>
+
+                <div class="col-auto ms-auto d-flex flex-wrap gap-2 align-items-center">
+                    <div class="btn-group btn-group-sm">
+                        <a href="?view=month&date={{ cal.reference_date|date:'Y-m-d' }}&tz={{ cal.timezone }}" class="btn {% if cal.view_mode == 'month' %}btn-primary{% else %}btn-outline-primary{% endif %}">Month</a>
+                        <a href="?view=week&date={{ cal.reference_date|date:'Y-m-d' }}&tz={{ cal.timezone }}" class="btn {% if cal.view_mode == 'week' %}btn-primary{% else %}btn-outline-primary{% endif %}">Week</a>
+                        <a href="?view=day&date={{ cal.reference_date|date:'Y-m-d' }}&tz={{ cal.timezone }}" class="btn {% if cal.view_mode == 'day' %}btn-primary{% else %}btn-outline-primary{% endif %}">Day</a>
+                        <a href="?view=list&date={{ cal.reference_date|date:'Y-m-d' }}&tz={{ cal.timezone }}" class="btn {% if cal.view_mode == 'list' %}btn-primary{% else %}btn-outline-primary{% endif %}">List</a>
+                    </div>
+
+                    <select name="platform" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                        <option value="">All Platforms</option>
+                        <option value="FACEBOOK" {% if platform_filter == 'FACEBOOK' %}selected{% endif %}>Facebook</option>
+                        <option value="INSTAGRAM" {% if platform_filter == 'INSTAGRAM' %}selected{% endif %}>Instagram</option>
+                    </select>
+
+                    <select name="status" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                        <option value="">All Statuses</option>
+                        {% for val, label in status_choices %}
+                        <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <select name="tz" id="calendar-tz" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                        {% for tz in timezones %}
+                        <option value="{{ tz }}" {% if cal.timezone == tz %}selected{% endif %}>{{ tz }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if cal.view_mode == 'list' or cal.view_mode == 'day' %}
+    <!-- List / Day Agenda View -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+            <h6 class="fw-bold mb-0">
+                {% if cal.view_mode == 'day' %}Schedule for {{ cal.reference_date|date:"l, M d, Y" }}{% else %}Upcoming &amp; Recent Agenda{% endif %} ({{ cal.timezone }})
+            </h6>
+            <a href="{% url 'content_studio_composer' %}?date={{ cal.reference_date|date:'Y-m-d' }}" class="btn btn-sm btn-primary">+ Schedule Here</a>
+        </div>
+        <div class="list-group list-group-flush">
+            {% for ev in cal.events %}
+            <a href="{{ ev.detail_url }}" class="list-group-item list-group-item-action py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge me-2" style="background-color: {{ ev.category_color }}">{{ ev.time_label }}</span>
+                        <span class="fw-bold">{{ ev.title }}</span>
+                        <span class="ms-2 small text-muted">{{ ev.date_key }}</span>
+                        <div class="small text-muted mt-1">{{ ev.caption_preview }}</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% for p in ev.platforms %}
+                        <span class="badge bg-light text-dark border">{{ p }}</span>
+                        {% endfor %}
+                        <span class="badge bg-secondary">{{ ev.status_display }}</span>
+                    </div>
+                </div>
+            </a>
+            {% empty %}
+            <div class="p-4 text-center text-muted">No posts scheduled in this range.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% else %}
+    <!-- Month / Week Interactive Grid with Drag & Drop Rescheduling -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-bordered mb-0" style="table-layout: fixed;">
+                <thead class="table-light text-center small">
+                    <tr>
+                        {% if cal.view_mode == 'month' %}
+                        <th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th>
+                        {% else %}
+                        {% for day in cal.weeks.0 %}
+                        <th>{{ day.date|date:"D M d" }}</th>
+                        {% endfor %}
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for week in cal.weeks %}
+                    <tr>
+                        {% for day in week %}
+                        <td class="align-top p-2 calendar-cell {% if not day.is_current_month and cal.view_mode == 'month' %}bg-light text-muted{% endif %} {% if day.is_today %}border-primary border-2{% endif %}"
+                            style="min-height: 120px; height: 130px;"
+                            data-date="{{ day.date_key }}">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold {% if day.is_today %}badge bg-primary{% endif %}">{{ day.date.day }}</span>
+                                {% if can_create %}
+                                <a href="{% url 'content_studio_composer' %}?date={{ day.date_key }}" class="text-muted small text-decoration-none" title="New post on {{ day.date_key }}">+</a>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex flex-column gap-1">
+                                {% for ev in day.events %}
+                                <a href="{{ ev.detail_url }}"
+                                   class="d-block p-1 rounded text-decoration-none small text-truncate calendar-event-pill"
+                                   style="background-color: {{ ev.category_color }}20; border-left: 3px solid {{ ev.category_color }}; color: #1e293b;"
+                                   {% if ev.can_reschedule and can_schedule %}draggable="true"{% endif %}
+                                   data-post-id="{{ ev.id }}"
+                                   title="{{ ev.time_label }} — {{ ev.title }} ({{ ev.status_display }})">
+                                    <span class="fw-semibold">{{ ev.time_label }}</span>
+                                    {% for p in ev.platforms %}
+                                        {% if p == 'FACEBOOK' %}<i class="fa-brands fa-facebook text-primary"></i>{% else %}<i class="fa-brands fa-instagram text-danger"></i>{% endif %}
+                                    {% endfor %}
+                                    {{ ev.title }}
+                                </a>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div id="cal-toast" class="small text-muted mt-2">Tip: Drag any scheduled or approved post card onto another day to reschedule automatically.</div>
+    {% endif %}
+</div>
+
+<script>
+(function() {
+    let draggedPostId = null;
+    document.querySelectorAll('.calendar-event-pill[draggable="true"]').forEach(el => {
+        el.addEventListener('dragstart', e => {
+            draggedPostId = el.dataset.postId;
+            e.dataTransfer.setData('text/plain', draggedPostId);
+        });
+    });
+    document.querySelectorAll('.calendar-cell').forEach(cell => {
+        cell.addEventListener('dragover', e => {
+            e.preventDefault();
+            cell.classList.add('bg-primary-subtle');
+        });
+        cell.addEventListener('dragleave', () => cell.classList.remove('bg-primary-subtle'));
+        cell.addEventListener('drop', async e => {
+            e.preventDefault();
+            cell.classList.remove('bg-primary-subtle');
+            const postId = draggedPostId || e.dataTransfer.getData('text/plain');
+            const newDate = cell.dataset.date;
+            if (!postId || !newDate) return;
+            const tz = document.getElementById('calendar-tz')?.value || '{{ cal.timezone }}';
+            const resp = await fetch('{% url "content_studio_calendar_reschedule" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ post_id: postId, new_date: newDate, timezone: tz })
+            });
+            const data = await resp.json();
+            if (resp.ok && data.success) {
+                window.location.reload();
+            } else {
+                alert(data.error || 'Could not reschedule this post.');
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}

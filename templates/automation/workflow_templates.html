@@ -1,0 +1,55 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Workflow Template Gallery — SocialReach AI{% endblock %}
+{% block page_title %}Workflow Template Gallery{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'business_automation' %}" class="btn btn-light border btn-sm">
+    <i class="fa-solid fa-arrow-left me-1"></i>Back to Dashboard
+</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+
+    <div class="mb-4">
+        <h4 class="fw-bold mb-1">Pre-built Automation Templates</h4>
+        <p class="text-muted mb-0">Instantly launch proven customer messaging and support automations with single-click setup.</p>
+    </div>
+
+    <div class="row g-4">
+        {% for tpl in templates %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100 p-4 d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1">
+                        {{ tpl.category }}
+                    </span>
+                    <span class="small text-muted font-monospace">
+                        <i class="fa-solid fa-diagram-project me-1"></i>{{ tpl.definition.nodes|length }} nodes
+                    </span>
+                </div>
+
+                <h5 class="fw-bold text-dark mb-2">{{ tpl.name }}</h5>
+                <p class="small text-muted mb-4 flex-grow-1">
+                    {{ tpl.description }}
+                </p>
+
+                <div class="border-top pt-3 d-flex justify-content-between align-items-center">
+                    <span class="small text-secondary">
+                        <i class="fa-solid fa-bolt text-warning me-1"></i>{{ tpl.trigger_type }}
+                    </span>
+                    <form method="post" action="{% url 'automation_template_instantiate' tpl.template_id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-primary btn-sm px-3">
+                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Use Template
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+</div>
+{% endblock %}

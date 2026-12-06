@@ -13,33 +13,18 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent.parent
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
+# config/settings.py -> config/ -> Project/
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / '.env')
 
-SECRET_KEY = os.getenv('SECRET_KEY')
-DEBUG = os.getenv('DEBUG', 'False') == 'True'
+SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-fallback-key')
+DEBUG = os.getenv('DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = os.getenv(
-    'ALLOWED_HOSTS', 'localhost,127.0.0.1'
-).split(',')
-
-from pathlib import Path
-
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-mu#^%3@+a*kq91&435xgpupu44zcvf5@sx23tr&_#pcm0cn1@f'
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
+if DEBUG and 'testserver' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('testserver')
 
 
 # Application definition
@@ -82,13 +67,24 @@ INSTALLED_APPS = [
     'apps.website_cms',
 ]
 
+AUTH_USER_MODEL = 'accounts.User'
+
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'dashboard'
+LOGOUT_REDIRECT_URL = 'login'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'corsheaders.middleware.CorsMiddleware'
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.accounts.middleware.TenantMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -98,13 +94,14 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.notifications.context_processors.notification_context',
             ],
         },
     },
@@ -168,14 +165,171 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-TEMPLATES[0]['DIRS'] = [BASE_DIR / 'templates']
-
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+# Email backend (see bottom of file for full email config added by auth-worker)
+
+
+# Email Configuration
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True') == 'True'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'SocialReach AI <noreply@socialreach.ai>')
+SITE_URL = os.getenv('SITE_URL', 'http://127.0.0.1:8000')
+
+# Session Configuration
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_SECURE = not DEBUG
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# CSRF & Security Headers
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()
+]
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+if not DEBUG:
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True') == 'True'
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# ─── Meta / WhatsApp / Facebook / Instagram API ───────────────────────────────
+META_APP_ID = os.getenv('META_APP_ID', '')
+META_APP_SECRET = os.getenv('META_APP_SECRET', '')
+META_WEBHOOK_VERIFY_TOKEN = os.getenv('META_WEBHOOK_VERIFY_TOKEN', '')
+META_GRAPH_API_VERSION = os.getenv('META_GRAPH_API_VERSION', 'v22.0')
+META_OAUTH_REDIRECT_URI = os.getenv('META_OAUTH_REDIRECT_URI', '')
+META_INSTAGRAM_REDIRECT_URI = os.getenv('META_INSTAGRAM_REDIRECT_URI', '')
+META_INSTAGRAM_LOGIN_REDIRECT_URI = os.getenv('META_INSTAGRAM_LOGIN_REDIRECT_URI', '')
+META_WEBHOOK_CALLBACK_URL = os.getenv('META_WEBHOOK_CALLBACK_URL', '')
+META_REQUEST_TIMEOUT = int(os.getenv('META_REQUEST_TIMEOUT', '30'))
+WHATSAPP_REQUEST_TIMEOUT = int(os.getenv('WHATSAPP_REQUEST_TIMEOUT', '30'))
+
+# ─── Celery & Redis Configuration ─────────────────────────────────────────────
+CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', os.getenv('REDIS_URL', 'redis://127.0.0.1:6379/0'))
+CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_TIME_LIMIT = 30 * 60
+CELERY_TASK_SOFT_TIME_LIMIT = 25 * 60
+
+# Webhook queue mode: 'celery' (default/production) or 'sync' (development fallback)
+WEBHOOK_QUEUE_BACKEND = os.getenv('WEBHOOK_QUEUE_BACKEND', 'celery')
+
+# ─── Celery Beat Schedule ─────────────────────────────────────────────────────
+from celery.schedules import crontab
+
+CELERY_BEAT_SCHEDULE = {
+    # CRM: Send follow-up reminders every morning at 8 AM
+    'crm-send-followup-reminders': {
+        'task': 'apps.crm.tasks.send_followup_reminders',
+        'schedule': crontab(hour=8, minute=0),
+        'options': {'expires': 3600},
+    },
+    # CRM: Mark missed follow-ups daily at 9 AM
+    'crm-mark-missed-followups': {
+        'task': 'apps.crm.tasks.mark_missed_followups',
+        'schedule': crontab(hour=9, minute=0),
+        'options': {'expires': 3600},
+    },
+    # CRM: Mark overdue invoices daily at 1 AM
+    'crm-mark-overdue-invoices': {
+        'task': 'apps.crm.tasks.mark_overdue_invoices',
+        'schedule': crontab(hour=1, minute=0),
+        'options': {'expires': 3600},
+    },
+    # CRM: Calculate sales targets achievement and send monthly reports
+    'crm-generate-monthly-targets-report': {
+        'task': 'apps.crm.tasks.generate_monthly_targets_report',
+        'schedule': crontab(hour=2, minute=0),
+        'options': {'expires': 3600},
+    },
+    # Campaigns: Check and dispatch scheduled campaigns every minute
+    'campaigns-check-scheduled': {
+        'task': 'apps.campaigns.tasks.check_scheduled_campaigns',
+        'schedule': crontab(minute='*'),
+        'options': {'expires': 120},
+    },
+    # Campaigns: Sync delivery and read statuses every 5 minutes
+    'campaigns-sync-delivery': {
+        'task': 'apps.campaigns.tasks.sync_campaign_delivery_statuses',
+        'schedule': crontab(minute='*/5'),
+        'options': {'expires': 300},
+    },
+    # Campaigns: Recover expired processing leases & stalled campaigns every 5 minutes
+    'campaigns-recover-stalled': {
+        'task': 'apps.campaigns.tasks.recover_stalled_campaigns_task',
+        'schedule': crontab(minute='*/5'),
+        'options': {'expires': 300},
+    },
+    # Content Studio: Check and publish scheduled social posts every minute
+    'content-studio-check-scheduled': {
+        'task': 'apps.content_studio.tasks.check_scheduled_posts_task',
+        'schedule': crontab(minute='*'),
+        'options': {'expires': 120},
+    },
+    # Content Studio: Recover expired publishing worker leases every 5 minutes
+    'content-studio-recover-stalled': {
+        'task': 'apps.content_studio.tasks.recover_stalled_publishing_targets_task',
+        'schedule': crontab(minute='*/5'),
+        'options': {'expires': 300},
+    },
+    # Content Studio: Sync Meta Graph API post insights hourly
+    'content-studio-sync-insights': {
+        'task': 'apps.content_studio.tasks.sync_content_insights_task',
+        'schedule': crontab(minute=15),
+        'options': {'expires': 1800},
+    },
+    # Subscriptions: Process trial expirations, renewals, and grace periods hourly
+    'subscriptions-process-renewals': {
+        'task': 'apps.subscriptions.tasks.process_subscription_renewals_task',
+        'schedule': crontab(minute=5),
+        'options': {'expires': 1800},
     },
 }
+
+# Credential encryption key (Fernet — generate with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# Store ONLY in environment. Never commit a real key.
+FIELD_ENCRYPTION_KEY = os.getenv('FIELD_ENCRYPTION_KEY', '')
+
+# ─── Django REST Framework ─────────────────────────────────────────────────────
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+}
+
+# ─── OpenAI & AI Intelligence Engine ──────────────────────────────────────────
+OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
+AI_DEFAULT_MODEL = os.getenv('AI_DEFAULT_MODEL', 'gpt-4o-mini')
+AI_REQUEST_TIMEOUT = int(os.getenv('AI_REQUEST_TIMEOUT', '30'))
+AI_MAX_RETRIES = int(os.getenv('AI_MAX_RETRIES', '3'))
+
+# ─── File uploads ──────────────────────────────────────────────────────────────
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024   # 10 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024   # 10 MB

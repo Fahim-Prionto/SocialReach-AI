@@ -1,0 +1,123 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{{ lead.name }} — Lead Details{% endblock %}
+{% block page_title %}{{ lead.name }}{% endblock %}
+{% block breadcrumb_item %}Lead Details{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'crm_lead_edit' lead.pk %}" class="btn btn-outline-primary btn-sm shadow-sm"><i class="fa-solid fa-pen-to-square me-1"></i>Edit</a>
+    {% if not lead.is_converted %}
+    <form method="post" action="{% url 'crm_lead_convert' lead.pk %}" class="d-inline" onsubmit="return confirm('Convert this lead into a client profile?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-success btn-sm shadow-sm"><i class="fa-solid fa-user-check me-1"></i>Convert to Customer</button>
+    </form>
+    {% endif %}
+    <a href="{% url 'crm_followup_create' %}?lead_id={{ lead.pk }}" class="btn btn-warning btn-sm shadow-sm"><i class="fa-solid fa-calendar-plus me-1"></i>Schedule Follow-up</a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4">
+    <!-- Left Column: Activity & Overview -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4 mb-4">
+            <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-clipboard-list text-primary me-2"></i>Deal Overview</h6>
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <div class="p-3 bg-light rounded-3 text-center">
+                        <span class="text-muted small d-block">Estimated Value</span>
+                        <h4 class="fw-bold text-primary mb-0">{{ crm_settings.currency_symbol }} {{ lead.estimated_value|default:"0.00" }}</h4>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 bg-light rounded-3 text-center">
+                        <span class="text-muted small d-block">Stage Probability</span>
+                        <h4 class="fw-bold text-dark mb-0">{{ lead.stage.probability|default:0 }}%</h4>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 bg-light rounded-3 text-center">
+                        <span class="text-muted small d-block">Expected Revenue</span>
+                        <h4 class="fw-bold text-success mb-0">{{ crm_settings.currency_symbol }} {{ expected_revenue|floatformat:2 }}</h4>
+                    </div>
+                </div>
+            </div>
+            {% if lead.description %}
+            <div class="p-3 bg-light rounded-3">
+                <span class="small fw-bold d-block text-dark mb-1">Requirements & Notes:</span>
+                <p class="small text-muted mb-0">{{ lead.description }}</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Activity Timeline -->
+        <div class="card border-0 shadow-sm p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Lead History & Activities</h6>
+                <form method="post" action="{% url 'crm_lead_log_activity' lead.pk %}" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <input type="text" name="title" class="form-control form-control-sm" placeholder="Quick log note..." required>
+                    <button type="submit" class="btn btn-primary btn-sm px-3 flex-shrink-0">Log</button>
+                </form>
+            </div>
+            <div class="timeline ps-3 border-start border-2 border-primary border-opacity-25 ms-2 py-2">
+                {% for act in activities %}
+                <div class="position-relative mb-3 ps-3">
+                    <div class="position-absolute rounded-circle bg-primary text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 20px; height: 20px; left: -11px; top: 0; font-size: 0.55rem;">
+                        <i class="fa-solid fa-circle"></i>
+                    </div>
+                    <span class="fw-bold small text-dark">{{ act.title }}</span>
+                    <span class="text-muted ms-2" style="font-size: 0.72rem;">{{ act.created_at|date:"M d, Y h:i A" }}</span>
+                    {% if act.description %}<p class="text-muted small mb-0">{{ act.description }}</p>{% endif %}
+                </div>
+                {% empty %}
+                <div class="text-muted small py-3">No activity recorded on this lead yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Lead Card -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-4">
+            <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-id-badge text-primary me-2"></i>Lead Summary</h6>
+            <div class="vstack gap-2 small">
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Pipeline Stage:</span>
+                    <span class="badge" style="background-color: {{ lead.stage.color|default:'#6366f1' }}; color: #fff;">{{ lead.stage.name }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Lead Source:</span>
+                    <span class="fw-semibold text-dark">{{ lead.source.name|default:"Direct" }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Priority:</span>
+                    <span>
+                        {% if lead.priority == 'URGENT' %}<span class="badge bg-danger">Urgent</span>
+                        {% elif lead.priority == 'HIGH' %}<span class="badge bg-warning text-dark">High</span>
+                        {% else %}<span class="badge bg-secondary">{{ lead.get_priority_display }}</span>{% endif %}
+                    </span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Assigned To:</span>
+                    <span class="fw-semibold text-dark">{{ lead.assigned_to.get_full_name|default:lead.assigned_to.email|default:"Unassigned" }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Closing Target:</span>
+                    <span class="fw-semibold text-dark">{{ lead.expected_close_date|default:"Not specified" }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Created:</span>
+                    <span class="text-dark">{{ lead.created_at|date:"M d, Y" }}</span>
+                </div>
+                {% if lead.customer %}
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Customer Link:</span>
+                    <a href="{% url 'crm_customer_detail' lead.customer.pk %}" class="fw-bold text-primary">{{ lead.customer.name }}</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

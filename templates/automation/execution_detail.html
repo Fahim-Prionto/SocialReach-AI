@@ -1,0 +1,104 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Execution #{{ execution.id }} — SocialReach AI{% endblock %}
+{% block page_title %}Execution Detail #{{ execution.id }}{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'automation_executions' %}" class="btn btn-light border btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i>All Logs
+    </a>
+    <a href="{% url 'automation_workflow_builder' execution.workflow.id %}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-diagram-project me-1"></i>Open Workflow
+    </a>
+    {% if execution.status == 'FAILED' %}
+        <form method="post" action="{% url 'automation_execution_retry' execution.id %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger btn-sm">
+                <i class="fa-solid fa-rotate-right me-1"></i>Retry Execution
+            </button>
+        </form>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+
+    <!-- Overview Banner Card -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <h5 class="fw-bold mb-0 text-dark">{{ execution.workflow.name }}</h5>
+                    <span class="badge {% if execution.status == 'COMPLETED' %}bg-success-subtle text-success{% elif execution.status == 'FAILED' %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-secondary{% endif %} px-2 py-1">
+                        {{ execution.get_status_display }}
+                    </span>
+                </div>
+                <div class="small text-muted">
+                    Execution ID: <code>#{{ execution.id }}</code> | Workflow Version: <code>v{{ execution.workflow_version }}</code> | Channel: <strong>{{ execution.channel|default:"General" }}</strong>
+                </div>
+            </div>
+
+            <div class="text-end">
+                <div class="small text-muted">Started: {{ execution.started_at|date:"M d, Y H:i:s" }}</div>
+                <div class="small text-muted">Total Duration: <strong>{{ execution.duration_seconds }}s</strong></div>
+            </div>
+        </div>
+
+        {% if execution.error_summary %}
+            <div class="alert alert-danger mt-3 mb-0 py-2 small">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i><strong>Execution Error:</strong> {{ execution.error_summary }}
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Node Execution Timeline -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+        <h6 class="fw-bold mb-4 text-dark"><i class="fa-solid fa-timeline text-primary me-2"></i>Execution Step Timeline</h6>
+
+        {% if steps %}
+            <div class="vstack gap-3">
+                {% for step in steps %}
+                <div class="p-3 rounded-3 border {% if step.status == 'COMPLETED' %}bg-light bg-opacity-50 border-success-subtle{% elif step.status == 'FAILED' %}bg-danger-subtle border-danger-subtle{% else %}bg-light{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge {% if step.status == 'COMPLETED' %}bg-success text-white{% elif step.status == 'FAILED' %}bg-danger text-white{% else %}bg-secondary text-white{% endif %} rounded-pill px-2">
+                                Step {{ forloop.counter }}
+                            </span>
+                            <span class="fw-bold text-dark font-monospace small">{{ step.node_id }}</span>
+                            <span class="badge bg-secondary-subtle text-secondary small">{{ step.node_type }}</span>
+                        </div>
+                        <div class="small text-muted">
+                            Duration: <strong>{{ step.duration_ms }} ms</strong>
+                        </div>
+                    </div>
+
+                    {% if step.error_message %}
+                        <div class="text-danger small fw-semibold mb-2">
+                            <i class="fa-solid fa-circle-exclamation me-1"></i>{{ step.error_message }}
+                        </div>
+                    {% endif %}
+
+                    {% if step.output_summary %}
+                        <div class="mt-2">
+                            <div class="small fw-semibold text-muted mb-1">Step Outputs:</div>
+                            <pre class="bg-dark text-white rounded-2 p-2 small font-monospace mb-0" style="max-height: 120px; overflow-y: auto;">{{ step.output_summary|pprint }}</pre>
+                        </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted small mb-0">No step execution records found for this run.</p>
+        {% endif %}
+    </div>
+
+    <!-- Context Variables Inspector -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+        <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-code text-primary me-2"></i>Execution Context Variables (Sanitized)</h6>
+        <pre class="bg-dark text-white rounded-3 p-3 small font-monospace mb-0" style="max-height: 300px; overflow-y: auto;">{{ execution.execution_context|pprint }}</pre>
+    </div>
+
+</div>
+{% endblock %}

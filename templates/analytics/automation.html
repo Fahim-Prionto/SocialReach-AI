@@ -1,0 +1,38 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Automation Analytics — {{ business.name }}{% endblock %}
+{% block page_title %}Automation Workflow Analytics{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="automation" %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Workflows</span><h3 class="fw-bold mt-1">{{ stats.total_workflows }}</h3><span class="small text-muted">Active: {{ stats.active_workflows }} &bull; Paused: {{ stats.paused_workflows }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Executions</span><h3 class="fw-bold mt-1">{{ stats.total_executions }}</h3><span class="small text-muted">Success: {{ stats.successful_executions }} &bull; Failed: {{ stats.failed_executions }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Avg Duration</span><h3 class="fw-bold mt-1">{% if stats.avg_execution_seconds is not None %}{{ stats.avg_execution_seconds }}s{% else %}—{% endif %}</h3><span class="small text-muted">Pending/Running: {{ stats.pending_executions }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Human Handoffs</span><h3 class="fw-bold mt-1 text-warning">{{ stats.human_handoffs }}</h3></div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-2">Most Frequently Executed Workflows</h6>
+                <ul class="list-group list-group-flush">
+                    {% for w in stats.top_workflows %}
+                    <li class="list-group-item d-flex justify-content-between px-0"><span>{{ w.workflow__name }}</span><strong>{{ w.runs }}</strong></li>
+                    {% empty %}<li class="list-group-item text-muted px-0">No workflow executions yet.</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-2">Failure Reasons</h6>
+                <ul class="list-group list-group-flush">
+                    {% for f in stats.failure_reasons %}
+                    <li class="list-group-item d-flex justify-content-between px-0"><span class="text-danger small">{{ f.error_summary|truncatechars:90 }}</span><strong>{{ f.total }}</strong></li>
+                    {% empty %}<li class="list-group-item text-muted px-0">No workflow failures in period.</li>{% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

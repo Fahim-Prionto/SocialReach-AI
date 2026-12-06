@@ -1,0 +1,24 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Platform Audit Logs — Super Admin{% endblock %}
+{% block page_title %}Platform Administrative Audit Logs{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="card border-0 shadow-sm p-3">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Timestamp</th><th>Actor</th><th>Action</th><th>Target</th><th>Reason</th></tr></thead>
+            <tbody>
+                {% for l in logs %}
+                <tr>
+                    <td class="small text-muted">{{ l.timestamp }}</td>
+                    <td class="small">{{ l.actor.email|default:"System" }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ l.action }}</span></td>
+                    <td class="small">{{ l.target_type }} #{{ l.target_id }}</td>
+                    <td class="small">{{ l.reason|truncatechars:80 }}</td>
+                </tr>
+                {% empty %}<tr><td colspan="5" class="text-muted text-center">No audit events yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

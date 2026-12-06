@@ -1,0 +1,161 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Super Admin Billing &amp; Plans{% endblock %}
+{% block page_title %}Platform Subscription &amp; Billing Administration{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="row g-3 mb-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-3">Create Subscription Plan</h6>
+                <form method="post" action="{% url 'superadmin_plan_create' %}" class="row g-2">
+                    {% csrf_token %}
+                    <div class="col-12">
+                        <input type="text" name="name" class="form-control form-control-sm" placeholder="Plan Name (e.g. Starter, Pro)" required>
+                    </div>
+                    <div class="col-12">
+                        <input type="text" name="description" class="form-control form-control-sm" placeholder="Short description for landing & pricing page">
+                    </div>
+                    <div class="col-6">
+                        <select name="plan_type" class="form-select form-select-sm">
+                            <option value="FREE">Free</option>
+                            <option value="STARTER">Starter</option>
+                            <option value="PROFESSIONAL">Professional</option>
+                            <option value="ENTERPRISE">Enterprise</option>
+                        </select>
+                    </div>
+                    <div class="col-3"><input type="text" name="currency" value="USD" class="form-control form-control-sm" placeholder="Currency"></div>
+                    <div class="col-3"><input type="number" name="trial_days" value="0" min="0" class="form-control form-control-sm" placeholder="Trial days" title="Free trial days"></div>
+                    <div class="col-6"><input type="number" step="0.01" name="monthly_price" value="29.00" class="form-control form-control-sm" placeholder="Monthly price"></div>
+                    <div class="col-6"><input type="number" step="0.01" name="yearly_price" class="form-control form-control-sm" placeholder="Yearly price (optional)"></div>
+                    <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+                        <div class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" name="is_public" value="1" checked id="planPublic">
+                            <label class="form-check-label small" for="planPublic">Show on Public Landing Page</label>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary">Create Plan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-3">Pending Manual Payments</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Business</th><th>Reference</th><th>Amount</th><th>Action</th></tr></thead>
+                        <tbody>
+                            {% for tx in pending_payments %}
+                            <tr>
+                                <td>{{ tx.business.name }}</td>
+                                <td class="small">{{ tx.transaction_reference }}</td>
+                                <td>{{ tx.amount }} {{ tx.currency }}</td>
+                                <td>
+                                    <form method="post" action="{% url 'superadmin_payment_verify' tx.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button name="decision" value="APPROVE" class="btn btn-xs btn-success">Approve</button>
+                                        <button name="decision" value="REJECT" class="btn btn-xs btn-danger">Reject</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No pending manual payments.</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Configured Subscription Plans -->
+    <div class="card border-0 shadow-sm p-3 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0">Configured Subscription Plans ({{ plans|length }})</h6>
+            <a href="{% url 'public_pricing' %}" target="_blank" class="btn btn-xs btn-outline-primary">Preview Public Landing Pricing</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Plan</th>
+                        <th>Pricing</th>
+                        <th>Features &amp; Quotas</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for plan in plans %}
+                    <tr>
+                        <td>
+                            <strong>{{ plan.name }}</strong>
+                            <div class="small text-muted">{{ plan.plan_type }} &bull; Slug: <code>{{ plan.slug }}</code>{% if plan.trial_days %} &bull; {{ plan.trial_days }}d trial{% endif %}</div>
+                            {% if plan.description %}<div class="small text-secondary">{{ plan.description }}</div>{% endif %}
+                        </td>
+                        <td class="small">
+                            {% for pr in plan.prices.all %}
+                            <div><strong>{{ pr.amount }} {{ pr.currency }}</strong> / {{ pr.get_billing_interval_display }}</div>
+                            {% empty %}<span class="text-muted">No prices</span>{% endfor %}
+                        </td>
+                        <td class="small">
+                            {% for f in plan.features.all %}
+                            <span class="badge bg-light text-dark border me-1 mb-1">
+                                {{ f.label|default:f.feature_key }}: {% if f.limit_value is not None %}{{ f.limit_value }}{% elif f.is_enabled %}Yes{% else %}No{% endif %}
+                            </span>
+                            {% empty %}<span class="text-muted">No features added yet</span>{% endfor %}
+                            <form method="post" action="{% url 'superadmin_plan_feature_save' plan.id %}" class="d-flex flex-wrap gap-1 mt-2">
+                                {% csrf_token %}
+                                <input type="text" name="feature_key" class="form-control form-control-sm" style="width:145px;" placeholder="key (e.g. monthly_ai_calls)" required>
+                                <input type="text" name="label" class="form-control form-control-sm" style="width:120px;" placeholder="Display label">
+                                <input type="number" name="limit_value" class="form-control form-control-sm" style="width:85px;" placeholder="Limit">
+                                <input type="hidden" name="is_enabled" value="1">
+                                <button type="submit" class="btn btn-xs btn-outline-primary">+ Feature</button>
+                            </form>
+                        </td>
+                        <td class="small">
+                            {% if plan.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                            {% if plan.is_public %}<span class="badge bg-info text-dark">Public</span>{% else %}<span class="badge bg-light text-dark border">Hidden</span>{% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'superadmin_plan_action' plan.id %}" class="d-flex flex-wrap gap-1">
+                                {% csrf_token %}
+                                <button name="action" value="TOGGLE_ACTIVE" class="btn btn-xs btn-outline-secondary">{% if plan.is_active %}Disable{% else %}Enable{% endif %}</button>
+                                <button name="action" value="TOGGLE_PUBLIC" class="btn btn-xs btn-outline-info">{% if plan.is_public %}Hide{% else %}Show{% endif %}</button>
+                                <button name="action" value="DELETE" class="btn btn-xs btn-outline-danger">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-muted text-center py-3">No subscription plans created yet. Use the form above to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm p-3">
+        <h6 class="fw-bold mb-3">Subscribers</h6>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Business</th><th>Plan</th><th>Status</th><th>Period End</th><th>Actions</th></tr></thead>
+                <tbody>
+                    {% for s in subscriptions %}
+                    <tr>
+                        <td>{{ s.business.name }}</td>
+                        <td>{{ s.plan.name }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ s.status }}</span></td>
+                        <td class="small">{{ s.current_period_end|default:"—" }}</td>
+                        <td>
+                            <form method="post" action="{% url 'superadmin_subscription_action' s.business_id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button name="action" value="SUSPEND" class="btn btn-xs btn-outline-danger">Suspend</button>
+                                <button name="action" value="REACTIVATE" class="btn btn-xs btn-outline-success">Reactivate</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}<tr><td colspan="5" class="text-muted text-center py-3">No subscribers yet.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

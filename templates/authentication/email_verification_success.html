@@ -1,0 +1,20 @@
+{% extends "base_auth.html" %}
+
+{% block title %}Email Verified — SocialReach AI{% endblock %}
+
+{% block auth_content %}
+<div class="text-center py-3">
+    <div class="mb-3 text-success">
+        <i class="fa-solid fa-circle-check fa-4x"></i>
+    </div>
+    <h4 class="fw-bold mb-2">Email Verified!</h4>
+    <p class="text-muted small mb-4">
+        Thank you for verifying your email address. Your account is now confirmed.
+    </p>
+
+    <a href="{% url 'login' %}" class="btn btn-primary w-100 py-2">
+        <i class="fa-solid fa-arrow-right-to-bracket me-2"></i>Sign In to Dashboard
+    </a>
+</div>
+{% endblock %}
+

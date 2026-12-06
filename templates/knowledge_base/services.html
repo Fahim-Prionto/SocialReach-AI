@@ -1,0 +1,82 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Services & Offerings — SocialReach AI{% endblock %}
+{% block page_title %}Knowledge Base: Services{% endblock %}
+
+{% block topbar_actions %}
+{% if is_admin %}
+<a href="{% url 'kb_service_create' %}" class="btn btn-primary btn-sm">
+    <i class="fa-solid fa-plus me-1"></i>New Service
+</a>
+{% endif %}
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Services & Consultation Packages</h4>
+            <p class="text-muted mb-0">Help your AI explain service packages, duration, pricing, and booking requirements.</p>
+        </div>
+        <a href="{% url 'business_knowledge_base' %}" class="btn btn-light border btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to KB
+        </a>
+    </div>
+
+    <div class="row g-3">
+        {% for s in services %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100 p-3 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <span class="badge bg-primary-subtle text-primary">Service</span>
+                        {% if s.duration_minutes %}
+                            <span class="small text-muted"><i class="fa-regular fa-clock me-1"></i>{{ s.duration_minutes }} min</span>
+                        {% endif %}
+                    </div>
+                    <h5 class="fw-bold text-dark mb-1">{{ s.name }}</h5>
+                    {% if s.price is not None %}
+                        <div class="fs-5 fw-bold text-success mb-2">{{ s.currency }} {{ s.price|floatformat:2 }}</div>
+                    {% endif %}
+                    {% if s.description %}
+                        <p class="text-secondary small mb-2">{{ s.description }}</p>
+                    {% endif %}
+                    {% if s.terms %}
+                        <div class="small text-muted p-2 bg-light rounded-2 mt-2">
+                            <strong>Terms:</strong> {{ s.terms }}
+                        </div>
+                    {% endif %}
+                </div>
+
+                {% if is_admin %}
+                <div class="d-flex justify-content-end align-items-center gap-1 pt-3 border-top mt-3">
+                    <a href="{% url 'kb_service_edit' s.id %}" class="btn btn-sm btn-link text-primary p-1">
+                        <i class="fa-solid fa-pen-to-square"></i> Edit
+                    </a>
+                    <form action="{% url 'kb_service_delete' s.id %}" method="post" class="d-inline" onsubmit="return confirm('Delete this service?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-link text-danger p-1">
+                            <i class="fa-solid fa-trash"></i> Delete
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-5 text-center text-muted">
+                <i class="fa-solid fa-hand-holding-heart fs-2 mb-2 d-block text-secondary opacity-50"></i>
+                <h5>No Services Added Yet</h5>
+                <p class="small mb-3">Add service offerings and consultation packages so your AI can guide customers through booking.</p>
+                {% if is_admin %}
+                <a href="{% url 'kb_service_create' %}" class="btn btn-primary btn-sm mx-auto" style="width: fit-content;">
+                    <i class="fa-solid fa-plus me-1"></i>Add First Service
+                </a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

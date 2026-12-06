@@ -1,0 +1,78 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Export Center — {{ business.name }}{% endblock %}
+{% block page_title %}Analytics Export Center{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="exports" %}
+    {% if can_export %}
+    <div class="card border-0 shadow-sm p-3 mb-4">
+        <h6 class="fw-bold mb-3">Generate New Export</h6>
+        <form method="post" action="{% url 'analytics_export_create' %}" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Module</label>
+                <select name="module" class="form-select form-select-sm">
+                    <option value="overview">Overview</option>
+                    <option value="inbox">Inbox</option>
+                    <option value="ai">AI Intelligence</option>
+                    <option value="campaigns">Campaigns</option>
+                    <option value="crm">CRM &amp; Sales</option>
+                    <option value="automation">Automation</option>
+                    <option value="social">Social Media</option>
+                    <option value="team">Team Performance</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Format</label>
+                <select name="export_format" class="form-select form-select-sm">
+                    <option value="CSV">CSV</option>
+                    <option value="XLSX">Excel (XLSX)</option>
+                    <option value="PDF">PDF</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Period</label>
+                <select name="preset" class="form-select form-select-sm">
+                    {% for k, lbl in presets %}
+                    {% if k != 'custom' %}<option value="{{ k }}" {% if window.preset == k %}selected{% endif %}>{{ lbl }}</option>{% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Generate Export</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm p-3">
+        <h6 class="fw-bold mb-3">Recent Exports (24-Hour Time-Limited Links)</h6>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Module</th><th>Format</th><th>Status</th><th>Rows</th><th>Expires</th><th></th></tr></thead>
+                <tbody>
+                    {% for j in jobs %}
+                    <tr>
+                        <td>{{ j.module|upper }}</td>
+                        <td><span class="badge bg-light text-dark border">{{ j.export_format }}</span></td>
+                        <td>{{ j.status }}</td>
+                        <td>{{ j.row_count }}</td>
+                        <td class="small text-muted">{{ j.expires_at|default:"—" }}</td>
+                        <td class="text-end">
+                            {% if j.status == 'COMPLETED' and not j.is_expired and can_export %}
+                            <a href="{% url 'analytics_export_download' j.download_token %}" class="btn btn-xs btn-outline-success">Download</a>
+                            {% elif j.is_expired %}
+                            <span class="badge bg-secondary">Expired</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-muted text-center py-3">No exports generated yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

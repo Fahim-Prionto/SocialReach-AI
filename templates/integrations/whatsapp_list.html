@@ -1,0 +1,122 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}WhatsApp Integration — SocialReach AI{% endblock %}
+
+{% block page_title %}WhatsApp Integration{% endblock %}
+
+{% block dashboard_content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="fw-bold mb-1">
+      <i class="bi bi-whatsapp text-success me-2"></i>WhatsApp Business
+    </h4>
+    <p class="text-muted mb-0">Connect your WhatsApp Business phone numbers to receive and send messages.</p>
+  </div>
+  <a href="{% url 'whatsapp_connect' %}" class="btn btn-primary">
+    <i class="bi bi-plus-circle me-2"></i>Add Number
+  </a>
+</div>
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+{% if connections %}
+  <div class="row g-4">
+    {% for conn in connections %}
+    <div class="col-md-6 col-xl-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body p-4">
+          <div class="d-flex align-items-start gap-3">
+            <div class="flex-shrink-0">
+              <div class="rounded-circle d-flex align-items-center justify-content-center"
+                   style="width:48px;height:48px;background:#25D366;">
+                <i class="bi bi-whatsapp text-white fs-5"></i>
+              </div>
+            </div>
+            <div class="flex-grow-1 min-w-0">
+              <h6 class="fw-bold mb-1 text-truncate">{{ conn.display_name }}</h6>
+              <p class="text-muted small mb-2">{{ conn.display_phone_number|default:"Phone number not set" }}</p>
+              {% if conn.status == 'CONNECTED' %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                  <i class="bi bi-check-circle me-1"></i>Connected
+                </span>
+              {% elif conn.status == 'PENDING' %}
+                <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">
+                  <i class="bi bi-clock me-1"></i>Pending
+                </span>
+              {% elif conn.status == 'ERROR' %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                  <i class="bi bi-exclamation-circle me-1"></i>Error
+                </span>
+              {% else %}
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1">
+                  <i class="bi bi-dash-circle me-1"></i>{{ conn.get_status_display }}
+                </span>
+              {% endif %}
+            </div>
+          </div>
+
+          <hr class="my-3">
+
+          <div class="small text-muted mb-3">
+            <div><strong>WABA ID:</strong> {{ conn.external_account_id|default:"—" }}</div>
+            <div><strong>Phone Number ID:</strong> {{ conn.external_phone_number_id|default:"—" }}</div>
+            {% if conn.last_verified_at %}
+            <div><strong>Last verified:</strong> {{ conn.last_verified_at|date:"M d, Y H:i" }}</div>
+            {% endif %}
+          </div>
+
+          <div class="d-flex gap-2">
+            <form method="post" action="{% url 'whatsapp_verify' conn.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-arrow-repeat me-1"></i>Verify
+              </button>
+            </form>
+            <form method="post" action="{% url 'whatsapp_disconnect' conn.pk %}"
+                  class="d-inline"
+                  onsubmit="return confirm('Disconnect this WhatsApp number? Messages will stop.')">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger">
+                <i class="bi bi-x-circle me-1"></i>Disconnect
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+      <div class="mb-4">
+        <div class="rounded-circle d-inline-flex align-items-center justify-content-center"
+             style="width:80px;height:80px;background:#25D36620;">
+          <i class="bi bi-whatsapp text-success" style="font-size:2rem;"></i>
+        </div>
+      </div>
+      <h5 class="fw-bold mb-2">No WhatsApp Numbers Connected</h5>
+      <p class="text-muted mb-4">
+        Connect your WhatsApp Business phone number to start receiving and<br>
+        sending messages directly from the Unified Inbox.
+      </p>
+      <a href="{% url 'whatsapp_connect' %}" class="btn btn-success btn-lg">
+        <i class="bi bi-plus-circle me-2"></i>Connect WhatsApp Number
+      </a>
+      <div class="mt-4">
+        <a href="#" class="text-muted small">
+          <i class="bi bi-question-circle me-1"></i>Setup Guide
+        </a>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

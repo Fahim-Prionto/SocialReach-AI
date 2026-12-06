@@ -1,0 +1,46 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Import {{ item_type_label }} from CSV — SocialReach AI{% endblock %}
+{% block page_title %}Import {{ item_type_label }}{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0" style="max-width: 650px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Import {{ item_type_label }} from CSV</h4>
+            <p class="text-muted mb-0">Upload a CSV spreadsheet to bulk-add and index records.</p>
+        </div>
+        <a href="{% if item_type_label == 'FAQs' %}{% url 'kb_faqs' %}{% else %}{% url 'kb_products' %}{% endif %}" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Cancel
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold">Select CSV File <span class="text-danger">*</span></label>
+                {{ form.csv_file }}
+                {% if form.csv_file.errors %}<div class="text-danger small mt-1">{{ form.csv_file.errors }}</div>{% endif %}
+            </div>
+
+            <div class="alert alert-light border small text-muted mb-4">
+                <div class="fw-bold mb-1"><i class="fa-solid fa-circle-info me-1 text-primary"></i>Expected CSV Columns:</div>
+                {% if item_type_label == 'FAQs' %}
+                    <code>Question, Answer, Category, Active</code>
+                {% else %}
+                    <code>Name, SKU, Price, Currency, Category, Stock Status, Description, URL, Active</code>
+                {% endif %}
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                <a href="{% if item_type_label == 'FAQs' %}{% url 'kb_faqs' %}{% else %}{% url 'kb_products' %}{% endif %}" class="btn btn-light border">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-file-arrow-up me-1"></i>Import & Index Records
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

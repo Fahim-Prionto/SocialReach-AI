@@ -1,0 +1,30 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Customer Analytics — {{ business.name }}{% endblock %}
+{% block page_title %}Customer Analytics{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="customers" %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Total Customers</span><h3 class="fw-bold mt-1">{{ stats.total_customers }}</h3></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">New Customers</span><h3 class="fw-bold mt-1 text-primary">{{ stats.new_customers }}</h3></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Total Contacts</span><h3 class="fw-bold mt-1">{{ stats.total_contacts }}</h3></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Opted-Out Contacts</span><h3 class="fw-bold mt-1 text-danger">{{ stats.opted_out_contacts }}</h3></div></div>
+    </div>
+    <div class="card border-0 shadow-sm p-3">
+        <h6 class="fw-bold mb-3">Top Customers by Booked Spend</h6>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead><tr><th>Customer</th><th>Orders</th><th class="text-end">Total Spend</th></tr></thead>
+                <tbody>
+                    {% for c in stats.top_customers %}
+                    <tr><td>{{ c.customer__full_name }}</td><td>{{ c.orders }}</td><td class="text-end fw-semibold">{{ c.total_spent }}</td></tr>
+                    {% empty %}
+                    <tr><td colspan="3" class="text-muted text-center py-3">No customer sales recorded in this period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

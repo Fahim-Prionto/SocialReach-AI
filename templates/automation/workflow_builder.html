@@ -1,0 +1,1072 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Workflow Builder — {{ workflow.name }}{% endblock %}
+{% block page_title %}{{ workflow.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Builder Workspace Full Screen Layout */
+.builder-viewport {
+    position: relative;
+    height: calc(100vh - 120px);
+    display: flex;
+    overflow: hidden;
+    background: #f8fafc;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+    border: 1px solid #e2e8f0;
+}
+
+/* Left Sidebar - Node Library */
+.builder-sidebar-left {
+    width: 290px;
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+}
+.node-library-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 1rem;
+}
+.node-drag-item {
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    cursor: grab;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #1e293b;
+    transition: all 0.15s ease;
+    user-select: none;
+}
+.node-drag-item:hover {
+    border-color: #6366f1;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(99,102,241,0.08);
+}
+.node-icon-box {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+/* Category Colors */
+.cat-trigger { background: #10b981; }
+.cat-condition { background: #f59e0b; }
+.cat-ai { background: #6366f1; }
+.cat-messaging { background: #0ea5e9; }
+.cat-crm { background: #8b5cf6; }
+.cat-team { background: #f43f5e; }
+.cat-control { background: #64748b; }
+
+/* Main Canvas */
+.builder-canvas-wrapper {
+    flex: 1 1 auto;
+    position: relative;
+    overflow: hidden;
+    background-color: #f8fafc;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 24px 24px;
+    cursor: default;
+}
+.builder-canvas-content {
+    position: absolute;
+    width: 5000px;
+    height: 5000px;
+    transform-origin: 0 0;
+    left: 0;
+    top: 0;
+}
+
+/* SVG Connections Overlay */
+.connections-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+.connection-path {
+    stroke: #94a3b8;
+    stroke-width: 2.5px;
+    fill: none;
+    pointer-events: stroke;
+    cursor: pointer;
+    transition: stroke 0.15s ease;
+}
+.connection-path:hover {
+    stroke: #ef4444;
+    stroke-width: 3.5px;
+}
+.connection-path.active {
+    stroke: #6366f1;
+    stroke-width: 3px;
+    stroke-dasharray: 6 3;
+    animation: dash 1s linear infinite;
+}
+@keyframes dash {
+    to { stroke-dashoffset: -9; }
+}
+
+/* Nodes on Canvas */
+.canvas-node {
+    position: absolute;
+    width: 240px;
+    background: #ffffff;
+    border-radius: 10px;
+    border: 2px solid #e2e8f0;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+    z-index: 2;
+    cursor: move;
+    user-select: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.canvas-node.selected {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 4px rgba(99,102,241,0.18), 0 8px 20px rgba(0,0,0,0.08);
+}
+.canvas-node.exec-active {
+    border-color: #10b981;
+    box-shadow: 0 0 0 4px rgba(16,185,129,0.25);
+}
+.canvas-node.exec-failed {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 4px rgba(239,68,68,0.25);
+}
+.node-header {
+    padding: 8px 12px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.node-body {
+    padding: 10px 12px;
+    font-size: 0.8rem;
+    color: #475569;
+}
+.node-ports {
+    position: relative;
+    height: 12px;
+}
+.node-port {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #6366f1;
+    position: absolute;
+    cursor: crosshair;
+    z-index: 4;
+    transition: transform 0.15s ease, background-color 0.15s ease;
+}
+.node-port:hover {
+    transform: scale(1.3);
+    background: #6366f1;
+}
+.node-port.input {
+    top: -19px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+.node-port.output {
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%);
+}
+.node-port.output-true {
+    bottom: -7px;
+    left: 25%;
+    border-color: #10b981;
+}
+.node-port.output-false {
+    bottom: -7px;
+    left: 75%;
+    border-color: #ef4444;
+}
+.port-label {
+    position: absolute;
+    font-size: 0.65rem;
+    font-weight: 700;
+    bottom: 8px;
+    color: #64748b;
+    pointer-events: none;
+}
+.port-label.lbl-true { left: 15%; color: #10b981; }
+.port-label.lbl-false { right: 15%; color: #ef4444; }
+
+/* Right Sidebar - Inspector Panel */
+.builder-sidebar-right {
+    width: 320px;
+    background: #ffffff;
+    border-left: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+}
+.inspector-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 1.25rem;
+}
+
+/* Floating Controls */
+.canvas-floating-controls {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    background: #ffffff;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+    display: flex;
+    align-items: center;
+    padding: 4px;
+    z-index: 10;
+}
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<!-- Builder Header Bar -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center gap-3">
+        <a href="{% url 'automation_workflows' %}" class="btn btn-light border btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Workflows
+        </a>
+        <input type="text" id="workflowNameInput" class="form-control form-control-sm fw-bold border-0 bg-transparent fs-5 px-1 text-dark" style="width: 300px;" value="{{ workflow.name }}">
+        {% if workflow.status == 'ACTIVE' %}
+            <span class="badge bg-success-subtle text-success px-2 py-1"><i class="fa-solid fa-play me-1"></i>Active</span>
+        {% elif workflow.status == 'PAUSED' %}
+            <span class="badge bg-warning-subtle text-warning px-2 py-1"><i class="fa-solid fa-pause me-1"></i>Paused</span>
+        {% else %}
+            <span class="badge bg-secondary-subtle text-secondary px-2 py-1">Draft (v{{ workflow.version }})</span>
+        {% endif %}
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <span id="saveStatusIndicator" class="small text-muted me-2">All changes saved</span>
+        <button type="button" class="btn btn-outline-primary btn-sm" id="btnTestSimulation" data-bs-toggle="modal" data-bs-target="#testModal">
+            <i class="fa-solid fa-flask-vial me-1"></i>Test Run
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSaveWorkflow">
+            <i class="fa-solid fa-floppy-disk me-1"></i>Save
+        </button>
+        <form method="post" action="{% url 'automation_workflow_toggle_status' workflow.id %}" class="d-inline">
+            {% csrf_token %}
+            {% if workflow.status == 'ACTIVE' %}
+                <button type="submit" class="btn btn-warning btn-sm">
+                    <i class="fa-solid fa-pause me-1"></i>Pause
+                </button>
+            {% else %}
+                <button type="submit" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-play me-1"></i>Activate
+                </button>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Main Builder Viewport -->
+<div class="builder-viewport">
+
+    <!-- Left Sidebar: Node Library -->
+    <div class="builder-sidebar-left">
+        <div class="p-3 border-bottom">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                <input type="text" id="nodeSearchInput" class="form-control border-start-0 bg-light" placeholder="Search nodes...">
+            </div>
+        </div>
+
+        <div class="node-library-scroll" id="nodeLibraryContainer">
+            <!-- 1. Triggers -->
+            <div class="small fw-bold text-muted text-uppercase mb-2 tracking-wide">Triggers</div>
+            <div class="node-drag-item" draggable="true" data-type="trigger.new_message" data-name="New Inbound Message" data-cat="cat-trigger">
+                <div class="node-icon-box cat-trigger"><i class="fa-solid fa-bolt"></i></div>
+                <span>New Message</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="trigger.keyword_detected" data-name="Keyword Detected" data-cat="cat-trigger">
+                <div class="node-icon-box cat-trigger"><i class="fa-solid fa-key"></i></div>
+                <span>Keyword Detected</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="trigger.intent_detected" data-name="Intent Detected" data-cat="cat-trigger">
+                <div class="node-icon-box cat-trigger"><i class="fa-solid fa-bullseye"></i></div>
+                <span>Intent Detected</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="trigger.contact_created" data-name="Contact Created" data-cat="cat-trigger">
+                <div class="node-icon-box cat-trigger"><i class="fa-solid fa-user-plus"></i></div>
+                <span>New Contact</span>
+            </div>
+
+            <!-- 2. Conditions -->
+            <div class="small fw-bold text-muted text-uppercase mt-3 mb-2 tracking-wide">Conditions</div>
+            <div class="node-drag-item" draggable="true" data-type="condition.if_else" data-name="If / Else Branch" data-cat="cat-condition">
+                <div class="node-icon-box cat-condition"><i class="fa-solid fa-code-branch"></i></div>
+                <span>If / Else Branch</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="condition.keyword_match" data-name="Keyword Match" data-cat="cat-condition">
+                <div class="node-icon-box cat-condition"><i class="fa-solid fa-filter"></i></div>
+                <span>Keyword Filter</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="condition.rag_grounding" data-name="RAG Grounding Check" data-cat="cat-condition">
+                <div class="node-icon-box cat-condition"><i class="fa-solid fa-shield-halved"></i></div>
+                <span>Grounding Check</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="condition.contact_is_new" data-name="Is Contact New?" data-cat="cat-condition">
+                <div class="node-icon-box cat-condition"><i class="fa-solid fa-user-clock"></i></div>
+                <span>Contact Is New</span>
+            </div>
+
+            <!-- 3. AI Actions -->
+            <div class="small fw-bold text-muted text-uppercase mt-3 mb-2 tracking-wide">AI Actions</div>
+            <div class="node-drag-item" draggable="true" data-type="ai.analyze_message" data-name="Analyze Message" data-cat="cat-ai">
+                <div class="node-icon-box cat-ai"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+                <span>Analyze Message</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="ai.search_knowledge" data-name="Search Knowledge Base" data-cat="cat-ai">
+                <div class="node-icon-box cat-ai"><i class="fa-solid fa-brain"></i></div>
+                <span>Search KB (RAG)</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="ai.generate_reply" data-name="Generate AI Reply" data-cat="cat-ai">
+                <div class="node-icon-box cat-ai"><i class="fa-solid fa-robot"></i></div>
+                <span>Generate AI Reply</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="ai.qualify_lead" data-name="Qualify Lead" data-cat="cat-ai">
+                <div class="node-icon-box cat-ai"><i class="fa-solid fa-star"></i></div>
+                <span>Qualify Lead</span>
+            </div>
+
+            <!-- 4. Messaging Actions -->
+            <div class="small fw-bold text-muted text-uppercase mt-3 mb-2 tracking-wide">Messaging</div>
+            <div class="node-drag-item" draggable="true" data-type="messaging.send_reply" data-name="Send Channel Reply" data-cat="cat-messaging">
+                <div class="node-icon-box cat-messaging"><i class="fa-solid fa-reply"></i></div>
+                <span>Send Reply</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="messaging.send_whatsapp" data-name="Send WhatsApp" data-cat="cat-messaging">
+                <div class="node-icon-box cat-messaging"><i class="fa-brands fa-whatsapp"></i></div>
+                <span>Send WhatsApp</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="messaging.send_messenger" data-name="Send Messenger" data-cat="cat-messaging">
+                <div class="node-icon-box cat-messaging"><i class="fa-brands fa-facebook-messenger"></i></div>
+                <span>Send Messenger</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="messaging.send_instagram" data-name="Send Instagram" data-cat="cat-messaging">
+                <div class="node-icon-box cat-messaging"><i class="fa-brands fa-instagram"></i></div>
+                <span>Send Instagram</span>
+            </div>
+
+            <!-- 5. CRM & Team -->
+            <div class="small fw-bold text-muted text-uppercase mt-3 mb-2 tracking-wide">CRM & Team</div>
+            <div class="node-drag-item" draggable="true" data-type="crm.add_tag" data-name="Add Contact Tag" data-cat="cat-crm">
+                <div class="node-icon-box cat-crm"><i class="fa-solid fa-tags"></i></div>
+                <span>Add Contact Tag</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="crm.create_lead" data-name="Create Lead" data-cat="cat-crm">
+                <div class="node-icon-box cat-crm"><i class="fa-solid fa-address-card"></i></div>
+                <span>Create Lead</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="team.request_handover" data-name="Human Handover" data-cat="cat-team">
+                <div class="node-icon-box cat-team"><i class="fa-solid fa-headset"></i></div>
+                <span>Request Handover</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="team.notify_admin" data-name="Notify Admin" data-cat="cat-team">
+                <div class="node-icon-box cat-team"><i class="fa-solid fa-bell"></i></div>
+                <span>Notify Admin</span>
+            </div>
+
+            <!-- 6. Control Flow -->
+            <div class="small fw-bold text-muted text-uppercase mt-3 mb-2 tracking-wide">Control Flow</div>
+            <div class="node-drag-item" draggable="true" data-type="control.delay" data-name="Time Delay" data-cat="cat-control">
+                <div class="node-icon-box cat-control"><i class="fa-solid fa-hourglass-half"></i></div>
+                <span>Time Delay</span>
+            </div>
+            <div class="node-drag-item" draggable="true" data-type="control.stop" data-name="Stop Workflow" data-cat="cat-control">
+                <div class="node-icon-box cat-control"><i class="fa-solid fa-circle-stop"></i></div>
+                <span>Stop Workflow</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Center Canvas Workspace -->
+    <div class="builder-canvas-wrapper" id="canvasWrapper">
+        <div class="builder-canvas-content" id="canvasContent">
+            <svg class="connections-svg" id="connectionsSvg"></svg>
+            <div id="nodesContainer"></div>
+        </div>
+
+        <!-- Floating Zoom / Helper Controls -->
+        <div class="canvas-floating-controls">
+            <button type="button" class="btn btn-sm btn-light border-0" id="btnZoomIn" title="Zoom In"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+            <button type="button" class="btn btn-sm btn-light border-0" id="btnZoomOut" title="Zoom Out"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+            <button type="button" class="btn btn-sm btn-light border-0" id="btnResetView" title="Reset View"><i class="fa-solid fa-arrows-to-dot"></i></button>
+            <div class="vr mx-1"></div>
+            <button type="button" class="btn btn-sm btn-light border-0" id="btnAutoLayout" title="Auto Layout"><i class="fa-solid fa-network-wired"></i></button>
+        </div>
+    </div>
+
+    <!-- Right Sidebar: Inspector Panel -->
+    <div class="builder-sidebar-right" id="inspectorSidebar">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-sliders text-primary me-2"></i>Node Config</h6>
+            <button type="button" class="btn btn-sm btn-light text-danger border-0" id="btnDeleteSelectedNode" title="Delete Node">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+        </div>
+
+        <div class="inspector-scroll" id="inspectorContent">
+            <div class="text-center py-5 text-muted small">
+                <i class="fa-solid fa-hand-pointer fs-3 mb-2 opacity-50"></i>
+                <p>Click on any node on the canvas to configure its settings, triggers, or actions.</p>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Test Simulation Modal -->
+<div class="modal fade" id="testModal" tabindex="-1" aria-labelledby="testModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="testModalLabel"><i class="fa-solid fa-flask-vial text-primary me-2"></i>Test Workflow Simulation</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Sample Customer Message</label>
+                        <input type="text" id="simMessageInput" class="form-control" value="Hello, how much does the premium subscription cost?">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Inbound Channel</label>
+                        <select id="simChannelSelect" class="form-select">
+                            <option value="WHATSAPP">WhatsApp</option>
+                            <option value="FACEBOOK">Facebook Messenger</option>
+                            <option value="INSTAGRAM">Instagram Direct</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="simResultsBox" class="d-none">
+                    <h6 class="fw-bold mb-2 text-dark">Execution Trace</h6>
+                    <div class="p-3 bg-light rounded-3 font-monospace small" id="simTraceLog" style="max-height: 250px; overflow-y: auto;"></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="btnRunSimulationNow">
+                    <i class="fa-solid fa-play me-1"></i>Run Simulation
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initial Graph Definition injected safely from Django
+const INITIAL_DEFINITION = {{ definition_json|safe }};
+const WORKFLOW_ID = {{ workflow.id }};
+const SAVE_URL = "{% url 'automation_workflow_save' workflow.id %}";
+const TEST_URL = "{% url 'automation_workflow_test' workflow.id %}";
+const CSRF_TOKEN = "{{ csrf_token }}";
+
+// State
+let graph = INITIAL_DEFINITION || { nodes: [], connections: [], viewport: { x: 0, y: 0, zoom: 1 } };
+let selectedNodeId = null;
+let zoom = graph.viewport?.zoom || 1.0;
+let pan = { x: graph.viewport?.x || 50, y: graph.viewport?.y || 50 };
+let isPanning = false;
+let startPan = { x: 0, y: 0 };
+let connectingPort = null; // { nodeId, portType, handle }
+
+// DOM Elements
+const canvasWrapper = document.getElementById('canvasWrapper');
+const canvasContent = document.getElementById('canvasContent');
+const nodesContainer = document.getElementById('nodesContainer');
+const connectionsSvg = document.getElementById('connectionsSvg');
+const inspectorContent = document.getElementById('inspectorContent');
+const saveStatusIndicator = document.getElementById('saveStatusIndicator');
+
+// Category mapping helper
+function getCategoryClass(type) {
+    if (type.startsWith('trigger.')) return 'cat-trigger';
+    if (type.startsWith('condition.')) return 'cat-condition';
+    if (type.startsWith('ai.')) return 'cat-ai';
+    if (type.startsWith('messaging.')) return 'cat-messaging';
+    if (type.startsWith('crm.')) return 'cat-crm';
+    if (type.startsWith('team.')) return 'cat-team';
+    return 'cat-control';
+}
+
+function getNodeIcon(type) {
+    if (type.startsWith('trigger.')) return 'fa-bolt';
+    if (type.startsWith('condition.rag')) return 'fa-shield-halved';
+    if (type.startsWith('condition.')) return 'fa-code-branch';
+    if (type === 'ai.search_knowledge') return 'fa-brain';
+    if (type.startsWith('ai.')) return 'fa-wand-magic-sparkles';
+    if (type === 'messaging.send_whatsapp') return 'fa-brands fa-whatsapp';
+    if (type === 'messaging.send_messenger') return 'fa-brands fa-facebook-messenger';
+    if (type === 'messaging.send_instagram') return 'fa-brands fa-instagram';
+    if (type.startsWith('messaging.')) return 'fa-reply';
+    if (type === 'team.request_handover') return 'fa-headset';
+    if (type.startsWith('team.')) return 'fa-bell';
+    if (type.startsWith('crm.')) return 'fa-address-card';
+    if (type === 'control.delay') return 'fa-hourglass-half';
+    return 'fa-circle-stop';
+}
+
+// ── Render Nodes & Connections ──────────────────────────────────────────
+function renderCanvas() {
+    canvasContent.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+
+    // Render Nodes
+    nodesContainer.innerHTML = '';
+    graph.nodes.forEach(node => {
+        const catClass = getCategoryClass(node.type);
+        const icon = getNodeIcon(node.type);
+        const isSelected = node.id === selectedNodeId;
+        const isCondition = node.type.startsWith('condition.');
+        const isTrigger = node.type.startsWith('trigger.');
+
+        const div = document.createElement('div');
+        div.className = `canvas-node ${isSelected ? 'selected' : ''}`;
+        div.id = `node-${node.id}`;
+        div.style.left = `${node.position.x}px`;
+        div.style.top = `${node.position.y}px`;
+
+        // Output ports HTML
+        let outputPortsHtml = '';
+        if (isCondition) {
+            outputPortsHtml = `
+                <div class="port-label lbl-true">TRUE</div>
+                <div class="port-label lbl-false">FALSE</div>
+                <div class="node-port output output-true" data-node-id="${node.id}" data-handle="true" title="True Branch"></div>
+                <div class="node-port output output-false" data-node-id="${node.id}" data-handle="false" title="False Branch"></div>
+            `;
+        } else {
+            outputPortsHtml = `
+                <div class="node-port output" data-node-id="${node.id}" data-handle="default" title="Next Node"></div>
+            `;
+        }
+
+        div.innerHTML = `
+            ${!isTrigger ? `<div class="node-port input" data-node-id="${node.id}" data-handle="input" title="Input Port"></div>` : ''}
+            <div class="node-header ${catClass}">
+                <span><i class="fa-solid ${icon} me-1"></i>${node.name}</span>
+                <span class="small opacity-75">${node.id}</span>
+            </div>
+            <div class="node-body">
+                <div class="text-truncate">${node.config?.message || node.config?.keywords || node.type}</div>
+            </div>
+            <div class="node-ports">
+                ${outputPortsHtml}
+            </div>
+        `;
+
+        // Node Selection
+        div.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectNode(node.id);
+        });
+
+        // Node Dragging on Canvas
+        let isDraggingNode = false;
+        let dragOffset = { x: 0, y: 0 };
+
+        div.addEventListener('mousedown', (e) => {
+            if (e.target.classList.contains('node-port')) return;
+            isDraggingNode = true;
+            dragOffset = {
+                x: (e.clientX / zoom) - node.position.x,
+                y: (e.clientY / zoom) - node.position.y
+            };
+            selectNode(node.id);
+
+            function onMouseMove(ev) {
+                if (!isDraggingNode) return;
+                node.position.x = Math.round((ev.clientX / zoom) - dragOffset.x);
+                node.position.y = Math.round((ev.clientY / zoom) - dragOffset.y);
+                div.style.left = `${node.position.x}px`;
+                div.style.top = `${node.position.y}px`;
+                renderConnections();
+            }
+
+            function onMouseUp() {
+                isDraggingNode = false;
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+                saveStatusIndicator.textContent = "Unsaved changes";
+            }
+
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+        });
+
+        nodesContainer.appendChild(div);
+    });
+
+    renderConnections();
+    setupPortHandlers();
+}
+
+// ── Render Curved SVG Connections ───────────────────────────────────────
+function renderConnections() {
+    connectionsSvg.innerHTML = '';
+    (graph.connections || []).forEach((conn, idx) => {
+        const sourceNode = graph.nodes.find(n => n.id === conn.source);
+        const targetNode = graph.nodes.find(n => n.id === conn.target);
+        if (!sourceNode || !targetNode) return;
+
+        const isTrue = conn.source_output === 'true';
+        const isFalse = conn.source_output === 'false';
+
+        // Calculate source port coordinate
+        let sx = sourceNode.position.x + 120;
+        if (isTrue) sx = sourceNode.position.x + 60;
+        if (isFalse) sx = sourceNode.position.x + 180;
+        const sy = sourceNode.position.y + 70;
+
+        // Calculate target port coordinate
+        const tx = targetNode.position.x + 120;
+        const ty = targetNode.position.y;
+
+        // Cubic Bezier curve
+        const dy = Math.max(Math.abs(ty - sy) * 0.5, 40);
+        const d = `M ${sx} ${sy} C ${sx} ${sy + dy}, ${tx} ${ty - dy}, ${tx} ${ty}`;
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('class', `connection-path ${isTrue ? 'stroke-success' : isFalse ? 'stroke-danger' : ''}`);
+        path.setAttribute('title', 'Click to remove connection');
+        path.addEventListener('click', (e) => {
+            e.stopPropagation();
+            graph.connections.splice(idx, 1);
+            renderConnections();
+            saveStatusIndicator.textContent = "Unsaved changes";
+        });
+
+        connectionsSvg.appendChild(path);
+    });
+}
+
+// ── Interactive Port Linking ────────────────────────────────────────────
+function setupPortHandlers() {
+    document.querySelectorAll('.node-port.output').forEach(port => {
+        port.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            connectingPort = {
+                nodeId: port.dataset.nodeId,
+                handle: port.dataset.handle,
+            };
+
+            function onDocMouseUp(ev) {
+                const targetPort = ev.target.closest('.node-port.input');
+                if (targetPort && connectingPort) {
+                    const targetNodeId = targetPort.dataset.nodeId;
+                    if (targetNodeId !== connectingPort.nodeId) {
+                        // Check if connection already exists
+                        const exists = graph.connections.some(c => 
+                            c.source === connectingPort.nodeId &&
+                            c.target === targetNodeId &&
+                            (c.source_output || 'default') === (connectingPort.handle || 'default')
+                        );
+                        if (!exists) {
+                            graph.connections.push({
+                                source: connectingPort.nodeId,
+                                target: targetNodeId,
+                                source_output: connectingPort.handle || 'default'
+                            });
+                            renderConnections();
+                            saveStatusIndicator.textContent = "Unsaved changes";
+                        }
+                    }
+                }
+                connectingPort = null;
+                window.removeEventListener('mouseup', onDocMouseUp);
+            }
+            window.addEventListener('mouseup', onDocMouseUp);
+        });
+    });
+}
+
+// ── Pan and Zoom Handlers ───────────────────────────────────────────────
+canvasWrapper.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.canvas-node')) return;
+    isPanning = true;
+    startPan = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+    selectNode(null);
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (!isPanning) return;
+    pan.x = e.clientX - startPan.x;
+    pan.y = e.clientY - startPan.y;
+    canvasContent.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+});
+
+window.addEventListener('mouseup', () => { isPanning = false; });
+
+canvasWrapper.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+    zoom = Math.min(Math.max(zoom * zoomFactor, 0.4), 2.0);
+    canvasContent.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+});
+
+document.getElementById('btnZoomIn').addEventListener('click', () => {
+    zoom = Math.min(zoom * 1.15, 2.0);
+    renderCanvas();
+});
+document.getElementById('btnZoomOut').addEventListener('click', () => {
+    zoom = Math.max(zoom * 0.85, 0.4);
+    renderCanvas();
+});
+document.getElementById('btnResetView').addEventListener('click', () => {
+    zoom = 1.0;
+    pan = { x: 50, y: 50 };
+    renderCanvas();
+});
+
+// Auto Layout
+document.getElementById('btnAutoLayout').addEventListener('click', () => {
+    let col = 0;
+    let row = 0;
+    graph.nodes.forEach((n, idx) => {
+        n.position.x = 100 + (col * 280);
+        n.position.y = 120 + (row * 150);
+        col++;
+        if (col >= 4) { col = 0; row++; }
+    });
+    renderCanvas();
+    saveStatusIndicator.textContent = "Unsaved changes";
+});
+
+// ── Drag & Drop Nodes from Library ──────────────────────────────────────
+document.querySelectorAll('.node-drag-item').forEach(item => {
+    item.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', JSON.stringify({
+            type: item.dataset.type,
+            name: item.dataset.name,
+        }));
+    });
+});
+
+canvasWrapper.addEventListener('dragover', (e) => { e.preventDefault(); });
+
+canvasWrapper.addEventListener('drop', (e) => {
+    e.preventDefault();
+    const rawData = e.dataTransfer.getData('text/plain');
+    if (!rawData) return;
+    try {
+        const nodeInfo = JSON.parse(rawData);
+        const rect = canvasWrapper.getBoundingClientRect();
+        const dropX = Math.round(((e.clientX - rect.left) - pan.x) / zoom);
+        const dropY = Math.round(((e.clientY - rect.top) - pan.y) / zoom);
+
+        const newId = `node_${Date.now().toString(36)}`;
+        const newNode = {
+            id: newId,
+            type: nodeInfo.type,
+            name: nodeInfo.name,
+            position: { x: dropX, y: dropY },
+            config: {},
+        };
+
+        graph.nodes.push(newNode);
+        renderCanvas();
+        selectNode(newId);
+        saveStatusIndicator.textContent = "Unsaved changes";
+    } catch (err) {
+        console.error("Drop error", err);
+    }
+});
+
+// ── Node Inspector Configuration ────────────────────────────────────────
+function selectNode(nodeId) {
+    selectedNodeId = nodeId;
+    document.querySelectorAll('.canvas-node').forEach(n => n.classList.remove('selected'));
+    if (!nodeId) {
+        inspectorContent.innerHTML = `
+            <div class="text-center py-5 text-muted small">
+                <i class="fa-solid fa-hand-pointer fs-3 mb-2 opacity-50"></i>
+                <p>Click on any node on the canvas to configure its settings.</p>
+            </div>
+        `;
+        return;
+    }
+
+    const nodeEl = document.getElementById(`node-${nodeId}`);
+    if (nodeEl) nodeEl.classList.add('selected');
+
+    const node = graph.nodes.find(n => n.id === nodeId);
+    if (!node) return;
+
+    node.config = node.config || {};
+
+    let configFields = '';
+
+    if (node.type.startsWith('trigger.keyword') || node.type.startsWith('condition.keyword')) {
+        configFields = `
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">Keywords (comma-separated)</label>
+                <input type="text" class="form-control form-control-sm" id="cfgKeywords" value="${node.config.keywords || ''}" placeholder="price, refund, agent">
+            </div>
+        `;
+    } else if (node.type.startsWith('messaging.')) {
+        configFields = `
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">Outbound Message Text</label>
+                <textarea class="form-control form-control-sm" id="cfgMessage" rows="4">${node.config.message || ''}</textarea>
+                <div class="mt-2">
+                    <small class="text-muted d-block mb-1">Insert Variable:</small>
+                    <button type="button" class="btn btn-light border btn-sm py-0 px-2 me-1 mb-1 text-primary small" onclick="insertVar('{{contact.name}}')">{{contact.name}}</button>
+                    <button type="button" class="btn btn-light border btn-sm py-0 px-2 me-1 mb-1 text-primary small" onclick="insertVar('{{knowledge.answer}}')">{{knowledge.answer}}</button>
+                    <button type="button" class="btn btn-light border btn-sm py-0 px-2 me-1 mb-1 text-primary small" onclick="insertVar('{{business.name}}')">{{business.name}}</button>
+                </div>
+            </div>
+        `;
+    } else if (node.type === 'ai.search_knowledge') {
+        configFields = `
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">Top-K Chunks</label>
+                <input type="number" class="form-control form-control-sm" id="cfgTopK" value="${node.config.top_k || 4}" min="1" max="10">
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">Relevance Threshold</label>
+                <input type="number" step="0.05" class="form-control form-control-sm" id="cfgMinScore" value="${node.config.min_score || 0.65}" min="0.1" max="1.0">
+            </div>
+        `;
+    } else if (node.type === 'control.delay') {
+        configFields = `
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <label class="form-label fw-semibold small">Duration</label>
+                    <input type="number" class="form-control form-control-sm" id="cfgDuration" value="${node.config.duration || 5}" min="1">
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-semibold small">Unit</label>
+                    <select class="form-select form-select-sm" id="cfgUnit">
+                        <option value="minutes" ${node.config.unit === 'minutes' ? 'selected' : ''}>Minutes</option>
+                        <option value="hours" ${node.config.unit === 'hours' ? 'selected' : ''}>Hours</option>
+                        <option value="days" ${node.config.unit === 'days' ? 'selected' : ''}>Days</option>
+                    </select>
+                </div>
+            </div>
+        `;
+    } else if (node.type === 'crm.add_tag') {
+        configFields = `
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">Tag to Apply</label>
+                <input type="text" class="form-control form-control-sm" id="cfgTag" value="${node.config.tag || 'VIP'}" placeholder="e.g. Qualified">
+            </div>
+        `;
+    } else if (node.type === 'team.request_handover') {
+        configFields = `
+            <div class="mb-3">
+                <label class="form-label fw-semibold small">Handover Reason</label>
+                <input type="text" class="form-control form-control-sm" id="cfgReason" value="${node.config.reason || ''}" placeholder="Customer requested human agent.">
+            </div>
+        `;
+    }
+
+    inspectorContent.innerHTML = `
+        <div class="mb-3">
+            <label class="form-label fw-semibold small">Node Name</label>
+            <input type="text" class="form-control form-control-sm" id="cfgNodeName" value="${node.name}">
+        </div>
+        <div class="mb-3">
+            <label class="form-label fw-semibold small text-muted">Node ID & Type</label>
+            <div class="font-monospace small text-dark">${node.id} (${node.type})</div>
+        </div>
+        <hr class="text-muted opacity-25">
+        ${configFields}
+    `;
+
+    // Bind real-time input listeners to node config
+    document.getElementById('cfgNodeName').addEventListener('input', (e) => {
+        node.name = e.target.value;
+        const elTitle = nodeEl.querySelector('.node-header span');
+        if (elTitle) elTitle.innerHTML = `<i class="fa-solid ${getNodeIcon(node.type)} me-1"></i>${node.name}`;
+        saveStatusIndicator.textContent = "Unsaved changes";
+    });
+
+    const elMsg = document.getElementById('cfgMessage');
+    if (elMsg) {
+        elMsg.addEventListener('input', (e) => {
+            node.config.message = e.target.value;
+            saveStatusIndicator.textContent = "Unsaved changes";
+        });
+    }
+
+    const elKw = document.getElementById('cfgKeywords');
+    if (elKw) {
+        elKw.addEventListener('input', (e) => {
+            node.config.keywords = e.target.value;
+            saveStatusIndicator.textContent = "Unsaved changes";
+        });
+    }
+
+    const elTopK = document.getElementById('cfgTopK');
+    if (elTopK) {
+        elTopK.addEventListener('input', (e) => {
+            node.config.top_k = parseInt(e.target.value) || 4;
+            saveStatusIndicator.textContent = "Unsaved changes";
+        });
+    }
+
+    const elScore = document.getElementById('cfgMinScore');
+    if (elScore) {
+        elScore.addEventListener('input', (e) => {
+            node.config.min_score = parseFloat(e.target.value) || 0.65;
+            saveStatusIndicator.textContent = "Unsaved changes";
+        });
+    }
+
+    const elDur = document.getElementById('cfgDuration');
+    const elUnit = document.getElementById('cfgUnit');
+    if (elDur && elUnit) {
+        elDur.addEventListener('input', (e) => { node.config.duration = parseInt(e.target.value) || 1; saveStatusIndicator.textContent = "Unsaved changes"; });
+        elUnit.addEventListener('change', (e) => { node.config.unit = e.target.value; saveStatusIndicator.textContent = "Unsaved changes"; });
+    }
+
+    const elTag = document.getElementById('cfgTag');
+    if (elTag) {
+        elTag.addEventListener('input', (e) => { node.config.tag = e.target.value; saveStatusIndicator.textContent = "Unsaved changes"; });
+    }
+
+    const elReason = document.getElementById('cfgReason');
+    if (elReason) {
+        elReason.addEventListener('input', (e) => { node.config.reason = e.target.value; saveStatusIndicator.textContent = "Unsaved changes"; });
+    }
+}
+
+function insertVar(val) {
+    const elMsg = document.getElementById('cfgMessage');
+    if (elMsg) {
+        elMsg.value += val;
+        elMsg.dispatchEvent(new Event('input'));
+    }
+}
+
+// Delete Selected Node
+document.getElementById('btnDeleteSelectedNode').addEventListener('click', () => {
+    if (!selectedNodeId) return;
+    graph.nodes = graph.nodes.filter(n => n.id !== selectedNodeId);
+    graph.connections = graph.connections.filter(c => c.source !== selectedNodeId && c.target !== selectedNodeId);
+    selectNode(null);
+    renderCanvas();
+    saveStatusIndicator.textContent = "Unsaved changes";
+});
+
+// ── Save Workflow Graph via AJAX ────────────────────────────────────────
+async function saveWorkflow() {
+    saveStatusIndicator.textContent = "Saving...";
+    const name = document.getElementById('workflowNameInput').value;
+    try {
+        const res = await fetch(SAVE_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': CSRF_TOKEN,
+            },
+            body: JSON.stringify({
+                name: name,
+                definition: {
+                    nodes: graph.nodes,
+                    connections: graph.connections,
+                    viewport: { x: pan.x, y: pan.y, zoom: zoom },
+                }
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            saveStatusIndicator.textContent = `Saved (v${data.version})`;
+        } else {
+            saveStatusIndicator.textContent = "Error saving";
+            alert(data.error || "Failed to save workflow.");
+        }
+    } catch (err) {
+        saveStatusIndicator.textContent = "Error saving";
+        console.error(err);
+    }
+}
+
+document.getElementById('btnSaveWorkflow').addEventListener('click', saveWorkflow);
+
+// ── Run Test Simulation ─────────────────────────────────────────────────
+document.getElementById('btnRunSimulationNow').addEventListener('click', async () => {
+    const msg = document.getElementById('simMessageInput').value;
+    const ch = document.getElementById('simChannelSelect').value;
+    const traceBox = document.getElementById('simResultsBox');
+    const traceLog = document.getElementById('simTraceLog');
+
+    traceBox.classList.remove('d-none');
+    traceLog.textContent = "Running simulation through workflow engine...";
+
+    try {
+        const res = await fetch(TEST_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': CSRF_TOKEN,
+            },
+            body: JSON.stringify({ message: msg, channel: ch })
+        });
+        const data = await res.json();
+        if (data.success) {
+            traceLog.innerHTML = `<strong>Status:</strong> ${data.status}<br><br>` + 
+                data.trace.map(t => `[${t.time}] Node '${t.node_id}' (${t.node_type}) -> ${t.status}: ${JSON.stringify(t.output || {})}`).join('<br>');
+
+            // Highlight executed nodes on canvas
+            document.querySelectorAll('.canvas-node').forEach(n => n.classList.remove('exec-active', 'exec-failed'));
+            data.trace.forEach(t => {
+                const el = document.getElementById(`node-${t.node_id}`);
+                if (el) {
+                    if (t.status === 'COMPLETED') el.classList.add('exec-active');
+                    if (t.status === 'FAILED') el.classList.add('exec-failed');
+                }
+            });
+        } else {
+            traceLog.textContent = "Simulation failed: " + (data.error || "Unknown error");
+        }
+    } catch (err) {
+        traceLog.textContent = "Simulation error: " + err;
+    }
+});
+
+// Search node library
+document.getElementById('nodeSearchInput').addEventListener('input', (e) => {
+    const query = e.target.value.toLowerCase();
+    document.querySelectorAll('.node-drag-item').forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.style.display = text.includes(query) ? 'flex' : 'none';
+    });
+});
+
+// Initial Render
+renderCanvas();
+</script>
+{% endblock %}

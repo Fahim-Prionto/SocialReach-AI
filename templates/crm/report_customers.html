@@ -1,0 +1,12 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Customer Reports — SocialReach AI{% endblock %}
+{% block page_title %}Customer Growth & Segments{% endblock %}
+{% block breadcrumb_item %}Customer Report{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4 mb-4">
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-primary"><span class="text-muted small">Total Active Clients</span><h4 class="fw-bold my-1">{{ total_customers }}</h4></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-info"><span class="text-muted small">Individual Customers</span><h4 class="fw-bold my-1">{{ individual_count }}</h4></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-success"><span class="text-muted small">Business Customers</span><h4 class="fw-bold my-1">{{ business_count }}</h4></div></div>
+</div>
+{% endblock %}

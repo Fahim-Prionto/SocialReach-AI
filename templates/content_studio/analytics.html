@@ -1,0 +1,171 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Analytics &amp; Insights — Content Studio{% endblock %}
+{% block page_title %}Content Studio Performance &amp; Meta Insights{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="analytics" %}
+
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <form method="get" class="d-flex gap-2 align-items-center">
+                <select name="days" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                    <option value="7" {% if days == 7 %}selected{% endif %}>Last 7 Days</option>
+                    <option value="30" {% if days == 30 %}selected{% endif %}>Last 30 Days</option>
+                    <option value="90" {% if days == 90 %}selected{% endif %}>Last 90 Days</option>
+                </select>
+                <select name="platform" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                    <option value="">All Platforms</option>
+                    <option value="FACEBOOK" {% if platform_filter == 'FACEBOOK' %}selected{% endif %}>Facebook</option>
+                    <option value="INSTAGRAM" {% if platform_filter == 'INSTAGRAM' %}selected{% endif %}>Instagram</option>
+                </select>
+            </form>
+            <form method="post" action="{% url 'content_studio_analytics_sync' %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-cloud-arrow-down me-1"></i>Sync Meta Graph Insights
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Section 1: Locally Tracked Publishing Metrics -->
+    <div class="mb-2 d-flex align-items-center gap-2">
+        <h6 class="fw-bold mb-0">Platform Publishing Summary</h6>
+        <span class="badge bg-light text-dark border">Source: Local Platform Records</span>
+    </div>
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="small text-muted text-uppercase fw-semibold">Total Posts</span>
+                <h3 class="fw-bold mt-1 mb-0">{{ report.local_metrics.total_posts }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="small text-muted text-uppercase fw-semibold">Published Targets</span>
+                <h3 class="fw-bold mt-1 mb-0 text-success">{{ report.local_metrics.published_targets }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="small text-muted text-uppercase fw-semibold">Scheduled Targets</span>
+                <h3 class="fw-bold mt-1 mb-0 text-primary">{{ report.local_metrics.scheduled_targets }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3">
+                <span class="small text-muted text-uppercase fw-semibold">Failed Targets</span>
+                <h3 class="fw-bold mt-1 mb-0 text-danger">{{ report.local_metrics.failed_targets }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Provider-Sourced Meta Insights -->
+    <div class="mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="fw-bold mb-0">Audience &amp; Engagement Insights</h6>
+            <span class="badge bg-primary-subtle text-primary">Source: Meta Graph API</span>
+        </div>
+        <span class="small text-muted">
+            {% if report.provider_metrics.last_synced_at %}
+                Last Synced: {{ report.provider_metrics.last_synced_at|date:"M d, Y H:i" }}
+            {% else %}
+                Not synced yet
+            {% endif %}
+            ({{ report.provider_metrics.synced_targets_count }} synced · {{ report.provider_metrics.unavailable_targets_count }} unavailable)
+        </span>
+    </div>
+    <p class="small text-muted mb-3">{{ report.provider_metrics.definition_note }}</p>
+
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="small text-muted fw-semibold">Reach</span>
+                <h4 class="fw-bold mt-1 mb-0">
+                    {% if report.provider_metrics.total_reach != None %}{{ report.provider_metrics.total_reach }}{% else %}<span class="text-muted fs-6">Unavailable</span>{% endif %}
+                </h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="small text-muted fw-semibold">Impressions</span>
+                <h4 class="fw-bold mt-1 mb-0">
+                    {% if report.provider_metrics.total_impressions != None %}{{ report.provider_metrics.total_impressions }}{% else %}<span class="text-muted fs-6">Unavailable</span>{% endif %}
+                </h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="small text-muted fw-semibold">Likes / Reactions</span>
+                <h4 class="fw-bold mt-1 mb-0">
+                    {% if report.provider_metrics.total_likes != None %}{{ report.provider_metrics.total_likes }}{% else %}<span class="text-muted fs-6">Unavailable</span>{% endif %}
+                </h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="small text-muted fw-semibold">Comments</span>
+                <h4 class="fw-bold mt-1 mb-0">
+                    {% if report.provider_metrics.total_comments != None %}{{ report.provider_metrics.total_comments }}{% else %}<span class="text-muted fs-6">Unavailable</span>{% endif %}
+                </h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="small text-muted fw-semibold">Shares / Saves</span>
+                <h4 class="fw-bold mt-1 mb-0">
+                    {% if report.provider_metrics.total_shares != None or report.provider_metrics.total_saves != None %}
+                        {{ report.provider_metrics.total_shares|default:0 }} / {{ report.provider_metrics.total_saves|default:0 }}
+                    {% else %}<span class="text-muted fs-6">Unavailable</span>{% endif %}
+                </h4>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-2">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100">
+                <span class="small text-muted fw-semibold">Engagement Rate</span>
+                <h4 class="fw-bold mt-1 mb-0">
+                    {% if report.provider_metrics.engagement_rate != None %}{{ report.provider_metrics.engagement_rate }}%{% else %}<span class="text-muted fs-6">Unavailable</span>{% endif %}
+                </h4>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Performing Published Posts -->
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="card-header bg-white border-bottom py-3">
+            <h6 class="fw-bold mb-0">Published Posts Breakdown</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Post</th>
+                        <th>Account</th>
+                        <th>Published</th>
+                        <th>Reach</th>
+                        <th>Likes</th>
+                        <th>Comments</th>
+                        <th>Source</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in report.top_posts %}
+                    <tr>
+                        <td><a href="{% url 'content_studio_post_detail' item.post.id %}" class="fw-semibold text-decoration-none">{{ item.post.title }}</a></td>
+                        <td class="small">{{ item.target.channel_connection.display_name }} ({{ item.target.platform }})</td>
+                        <td class="small text-muted">{{ item.target.published_at|date:"M d, H:i" }}</td>
+                        <td>{% if item.insight and item.insight.reach != None %}{{ item.insight.reach }}{% else %}—{% endif %}</td>
+                        <td>{% if item.insight and item.insight.likes_reactions != None %}{{ item.insight.likes_reactions }}{% else %}—{% endif %}</td>
+                        <td>{% if item.insight and item.insight.comments_count != None %}{{ item.insight.comments_count }}{% else %}—{% endif %}</td>
+                        <td><span class="badge bg-light text-dark border">{% if item.insight %}{{ item.insight.get_metric_source_display }}{% else %}Not synced{% endif %}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No published posts found for this period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

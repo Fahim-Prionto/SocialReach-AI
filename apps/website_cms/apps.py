@@ -2,4 +2,4 @@ from django.apps import AppConfig
 
 
 class WebsiteCmsConfig(AppConfig):
-    name = 'website_cms'
+    name = 'apps.website_cms'

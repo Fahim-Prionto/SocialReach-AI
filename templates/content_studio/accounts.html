@@ -1,0 +1,109 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Social Accounts — Content Studio{% endblock %}
+{% block page_title %}Connected Social Publishing Accounts{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="accounts" %}
+
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h6 class="fw-bold mb-1">Connect or Grant Publishing Permissions</h6>
+                <p class="text-muted small mb-0">
+                    Reuses your verified workspace Meta Channel Connections. Publishing requires explicit publishing permissions
+                    (<code>pages_manage_posts</code> for Facebook Pages; <code>instagram_content_publish</code> / <code>instagram_business_content_publish</code> for Instagram Professional).
+                </p>
+            </div>
+            {% if can_manage_accounts %}
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{% url 'facebook_connect' %}?publishing=1" class="btn btn-sm btn-primary">
+                    <i class="fa-brands fa-facebook me-1"></i>Connect / Re-authorize Facebook Page
+                </a>
+                <a href="{% url 'instagram_connect' %}?publishing=1" class="btn btn-sm btn-danger">
+                    <i class="fa-brands fa-instagram me-1"></i>Connect IG (via FB)
+                </a>
+                <a href="{% url 'instagram_login_connect' %}" class="btn btn-sm btn-outline-danger">
+                    <i class="fa-brands fa-instagram me-1"></i>Connect IG (Instagram Login)
+                </a>
+                <a href="{% url 'connected_accounts' %}" class="btn btn-sm btn-outline-secondary">Channel Settings</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-3">
+        {% for acc in accounts %}
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm rounded-3 h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            {% if acc.profile_image %}
+                            <img src="{{ acc.profile_image }}" class="rounded-circle" style="width: 44px; height: 44px; object-fit: cover;">
+                            {% else %}
+                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+                                {% if acc.platform == 'FACEBOOK' %}<i class="fa-brands fa-facebook fa-lg text-primary"></i>{% else %}<i class="fa-brands fa-instagram fa-lg text-danger"></i>{% endif %}
+                            </div>
+                            {% endif %}
+                            <div>
+                                <div class="fw-bold">{{ acc.username_or_name }}</div>
+                                <div class="small text-muted">
+                                    {{ acc.platform }}
+                                    {% if acc.account_type %}· {{ acc.account_type }}{% endif %}
+                                    · ID: <code>{{ acc.connection.external_account_id|default:"N/A" }}</code>
+                                </div>
+                            </div>
+                        </div>
+                        {% if acc.can_publish %}
+                        <span class="badge bg-success">Publish Ready</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark">{{ acc.permission_status }}</span>
+                        {% endif %}
+                    </div>
+
+                    {% if acc.can_publish %}
+                    <div class="small text-muted mb-2">
+                        Supported Formats: <strong>{{ acc.supported_formats|join:", " }}</strong>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning py-2 px-3 small mb-2">
+                        {{ acc.reason }}
+                        {% if acc.missing_permissions %}
+                        <div class="mt-1">Missing: <code>{{ acc.missing_permissions|join:", " }}</code></div>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+
+                    <div class="small text-muted">
+                        Last Published:
+                        {% if acc.last_published_post %}
+                            {{ acc.last_published_post.published_at|date:"M d, Y H:i" }}
+                        {% else %}
+                            None yet
+                        {% endif %}
+                    </div>
+                </div>
+                {% if can_manage_accounts %}
+                <div class="card-footer bg-white border-top d-flex justify-content-between align-items-center">
+                    <form method="post" action="{% url 'content_studio_account_refresh' acc.connection.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                            <i class="fa-solid fa-arrows-rotate me-1"></i>Refresh Live Permissions
+                        </button>
+                    </form>
+                    <a href="{% url 'content_studio_composer' %}" class="btn btn-sm btn-outline-secondary">Create Post</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-3 p-5 text-center text-muted">
+                No Facebook Pages or Instagram accounts are connected to this workspace yet.
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

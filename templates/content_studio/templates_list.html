@@ -1,0 +1,79 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Templates &amp; Hashtags — {{ business.name }}{% endblock %}
+{% block page_title %}Content Templates &amp; Hashtag Collections{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="templates" %}
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0">Reusable Post Templates</h6>
+                    {% if can_manage %}
+                    <a href="{% url 'content_studio_template_create' %}" class="btn btn-sm btn-primary">+ New Template</a>
+                    {% endif %}
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for t in templates %}
+                    <div class="list-group-item py-3">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="fw-bold">{{ t.name }} {% if t.category %}<span class="badge bg-light text-dark border">{{ t.category.name }}</span>{% endif %}</div>
+                                <div class="small text-muted mt-1">{{ t.default_caption|truncatechars:140 }}</div>
+                                {% if t.default_hashtags %}
+                                <div class="small text-primary mt-1">{% for h in t.default_hashtags %}#{{ h }} {% endfor %}</div>
+                                {% endif %}
+                            </div>
+                            <div class="d-flex gap-1">
+                                {% if can_create %}
+                                <a href="{% url 'content_studio_composer' %}?template={{ t.id }}" class="btn btn-sm btn-outline-primary">Use in Composer</a>
+                                {% endif %}
+                                {% if can_manage %}
+                                <a href="{% url 'content_studio_template_edit' t.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                <form method="post" action="{% url 'content_studio_template_delete' t.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Archive</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="p-4 text-center text-muted">No Content Studio templates yet.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0">Saved Hashtag Collections</h6>
+                </div>
+                <div class="card-body">
+                    {% if can_manage %}
+                    <form method="post" action="{% url 'content_studio_hashtag_create' %}" class="mb-3">
+                        {% csrf_token %}
+                        <div class="mb-2">{{ hashtag_form.name }}</div>
+                        <div class="mb-2">{{ hashtag_form.hashtags_text }}</div>
+                        <button type="submit" class="btn btn-sm btn-outline-primary w-100">Save Hashtag Set</button>
+                    </form>
+                    {% endif %}
+                    <div class="list-group list-group-flush small">
+                        {% for hc in hashtag_collections %}
+                        <div class="list-group-item px-0">
+                            <div class="fw-semibold">{{ hc.name }}</div>
+                            <div class="text-primary">{% for h in hc.hashtags %}#{{ h }} {% endfor %}</div>
+                        </div>
+                        {% empty %}
+                        <div class="text-muted">No hashtag sets saved.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

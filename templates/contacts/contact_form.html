@@ -1,0 +1,94 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{{ title }} — {{ business.name }} | SocialReach AI{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block breadcrumb_item %}
+<a href="{% url 'contact_list' %}" class="text-muted text-decoration-none">Contacts</a> / {{ is_create|yesno:"New,Edit" }}
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+            <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+                <h5 class="fw-bold mb-0 text-dark">{{ title }}</h5>
+                <a href="{% url 'contact_list' %}" class="btn btn-sm btn-light border">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Back to List
+                </a>
+            </div>
+
+            <form method="post" enctype="multipart/form-data" class="needs-loading">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Full Name <span class="text-danger">*</span></label>
+                        {{ form.full_name }}
+                        {% if form.full_name.errors %}
+                        <div class="text-danger small mt-1">{{ form.full_name.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Email Address</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                        <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Phone Number</label>
+                        {{ form.phone_number }}
+                        {% if form.phone_number.errors %}
+                        <div class="text-danger small mt-1">{{ form.phone_number.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Profile Image</label>
+                        {{ form.profile_image }}
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Source Channel <span class="text-danger">*</span></label>
+                        {{ form.source }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Lifecycle Status <span class="text-danger">*</span></label>
+                        {{ form.status }}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark">Tags (Comma-separated)</label>
+                    {{ form.tags }}
+                    <div class="text-muted small mt-1" style="font-size: 0.75rem;">e.g., VIP, interested, retail, b2b</div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small text-dark">Internal Notes</label>
+                    {{ form.notes }}
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{% url 'contact_list' %}" class="btn btn-light border">Cancel</a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fa-solid fa-check me-1"></i> {{ is_create|yesno:"Create Contact,Save Changes" }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

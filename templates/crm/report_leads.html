@@ -1,0 +1,45 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Lead Reports — SocialReach AI{% endblock %}
+{% block page_title %}Lead & Funnel Analytics{% endblock %}
+{% block breadcrumb_item %}Lead Report{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-info">
+            <span class="text-muted small">Total Inquired Leads</span>
+            <h4 class="fw-bold my-1 text-info">{{ total_leads }}</h4>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-success">
+            <span class="text-muted small">Converted Customers</span>
+            <h4 class="fw-bold my-1 text-success">{{ converted_leads }}</h4>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-primary">
+            <span class="text-muted small">Conversion Rate</span>
+            <h4 class="fw-bold my-1 text-primary">{{ conversion_rate|floatformat:1 }}%</h4>
+        </div>
+    </div>
+</div>
+<div class="card border-0 shadow-sm p-4">
+    <h6 class="fw-bold mb-3">Leads Summary by Source</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead class="table-light small"><tr><th>Source</th><th>Count</th></tr></thead>
+            <tbody class="small">
+                {% for item in source_counts %}
+                <tr>
+                    <td class="fw-bold">{{ item.source__name|default:"Direct / Manual" }}</td>
+                    <td>{{ item.total }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="2" class="text-center text-muted py-3">No source analytics available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

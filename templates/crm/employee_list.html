@@ -1,0 +1,42 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Sales Employees — SocialReach AI{% endblock %}
+{% block page_title %}Sales Team & Performance{% endblock %}
+{% block breadcrumb_item %}Employees{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4">
+    {% for emp in employees %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-5 shadow-sm" style="width: 48px; height: 48px;">
+                    {{ emp.user.first_name|first|default:emp.user.email|first|upper }}
+                </div>
+                <div class="overflow-hidden">
+                    <h6 class="fw-bold mb-0 text-truncate">{{ emp.user.get_full_name|default:emp.user.email }}</h6>
+                    <span class="badge bg-light text-dark border">{{ emp.role }}</span>
+                </div>
+            </div>
+            <div class="p-3 bg-light rounded-3 mb-3">
+                <div class="row text-center">
+                    <div class="col-6 border-end">
+                        <span class="text-muted small d-block">Leads Assigned</span>
+                        <span class="fw-bold text-dark fs-6">{{ emp.assigned_leads_count }}</span>
+                    </div>
+                    <div class="col-6">
+                        <span class="text-muted small d-block">Total Sales</span>
+                        <span class="fw-bold text-success fs-6">{{ crm_settings.currency_symbol }} {{ emp.total_sales_value|floatformat:2 }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+                <span class="text-muted small">Sales Closed: <strong>{{ emp.sales_count }}</strong></span>
+                <a href="{% url 'crm_employee_detail' emp.user.pk %}" class="btn btn-sm btn-outline-primary">View Metrics</a>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12"><div class="card border-0 shadow-sm p-5 text-center text-muted">No sales team members registered yet.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}

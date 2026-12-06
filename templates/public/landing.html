@@ -1,0 +1,523 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ ps.platform_name }} — AI Customer Engagement &amp; Omnichannel SaaS{% endblock %}
+
+{% block extra_css %}
+<style>
+    :root {
+        --sr-indigo: #4f46e5;
+        --sr-violet: #7c3aed;
+        --sr-emerald: #10b981;
+        --sr-slate-900: #0f172a;
+    }
+    html { scroll-behavior: smooth; }
+    .sr-navbar {
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .sr-hero {
+        background: radial-gradient(circle at 15% 20%, rgba(79, 70, 229, 0.12), transparent 45%),
+                    radial-gradient(circle at 85% 25%, rgba(124, 58, 237, 0.12), transparent 45%),
+                    linear-gradient(180deg, #f8faff 0%, #ffffff 100%);
+        overflow: hidden;
+    }
+    .sr-gradient-text {
+        background: linear-gradient(135deg, #0f172a 0%, #4f46e5 55%, #7c3aed 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .sr-btn-gradient {
+        background: linear-gradient(135deg, var(--sr-indigo), var(--sr-violet));
+        border: none;
+        color: #fff;
+        box-shadow: 0 10px 24px rgba(79, 70, 229, 0.28);
+        transition: transform .2s ease, box-shadow .2s ease;
+    }
+    .sr-btn-gradient:hover {
+        color: #fff;
+        transform: translateY(-2px);
+        box-shadow: 0 14px 28px rgba(79, 70, 229, 0.36);
+    }
+    .sr-hero-frame {
+        position: relative;
+        border-radius: 20px;
+        padding: 10px;
+        background: linear-gradient(135deg, rgba(79,70,229,0.18), rgba(16,185,129,0.14));
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.14);
+        animation: srFloat 6s ease-in-out infinite;
+    }
+    .sr-hero-frame img {
+        border-radius: 14px;
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+    .sr-float-pill {
+        position: absolute;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 12px;
+        padding: 8px 14px;
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+    .sr-pill-top { top: -14px; right: 18px; }
+    .sr-pill-bottom { bottom: -14px; left: 18px; }
+    @keyframes srFloat {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-8px); }
+    }
+    .sr-tab-btn {
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        color: #334155;
+        border-radius: 999px;
+        padding: 8px 18px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        transition: all .2s ease;
+    }
+    .sr-tab-btn.active, .sr-tab-btn:hover {
+        background: linear-gradient(135deg, var(--sr-indigo), var(--sr-violet));
+        color: #fff;
+        border-color: transparent;
+        box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25);
+    }
+    .sr-feature-card {
+        border: 1px solid rgba(15, 23, 42, 0.07);
+        border-radius: 16px;
+        transition: transform .22s ease, box-shadow .22s ease;
+    }
+    .sr-feature-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08) !important;
+    }
+    .sr-plan-card {
+        border-radius: 18px;
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        transition: transform .22s ease, box-shadow .22s ease;
+    }
+    .sr-plan-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 22px 46px rgba(15, 23, 42, 0.1) !important;
+    }
+    .sr-plan-featured {
+        border: 2px solid var(--sr-indigo);
+        box-shadow: 0 20px 50px rgba(79, 70, 229, 0.15) !important;
+    }
+    .sr-reveal {
+        opacity: 0;
+        transform: translateY(18px);
+        transition: opacity .55s ease, transform .55s ease;
+    }
+    .sr-reveal.visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if ps.landing_announcement_banner %}
+<div class="text-white text-center py-2 px-3 small fw-semibold" style="background: linear-gradient(90deg, #4f46e5, #7c3aed);">
+    <i class="fa-solid fa-sparkles me-1"></i>{{ ps.landing_announcement_banner }}
+</div>
+{% endif %}
+
+<nav class="navbar navbar-expand-lg sr-navbar sticky-top py-2">
+    <div class="container">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{% url 'home' %}" style="color: var(--sr-indigo);">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-3 text-white" style="width:34px;height:34px;background:linear-gradient(135deg,#4f46e5,#7c3aed);">
+                <i class="fa-solid fa-bolt"></i>
+            </span>
+            <span class="text-dark">{{ ps.platform_name }}</span>
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#landingNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="landingNav">
+            <ul class="navbar-nav mx-auto gap-lg-3">
+                <li class="nav-item"><a href="#features" class="nav-link fw-medium text-dark">Modules</a></li>
+                <li class="nav-item"><a href="#workflow" class="nav-link fw-medium text-dark">How It Works</a></li>
+                {% if ps.landing_show_pricing %}
+                <li class="nav-item"><a href="#pricing" class="nav-link fw-medium text-dark">Pricing</a></li>
+                {% endif %}
+                <li class="nav-item"><a href="#faq" class="nav-link fw-medium text-dark">FAQ</a></li>
+            </ul>
+            <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+                {% if request.user.is_authenticated %}
+                <a href="{% url 'business_dashboard' %}" class="btn sr-btn-gradient btn-sm px-3 py-2 rounded-3">Open Dashboard</a>
+                {% else %}
+                <a href="{% url 'login' %}" class="btn btn-outline-secondary btn-sm px-3 py-2 rounded-3 fw-semibold">Sign In</a>
+                <a href="{% url 'register' %}" class="btn sr-btn-gradient btn-sm px-3 py-2 rounded-3 fw-semibold">{{ ps.landing_cta_text }}</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- Hero Section -->
+<section class="sr-hero py-5">
+    <div class="container py-lg-4">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="badge rounded-pill px-3 py-2 mb-3 fw-semibold" style="background:rgba(79,70,229,0.1); color:var(--sr-indigo); border:1px solid rgba(79,70,229,0.2);">
+                    <i class="fa-solid fa-wand-magic-sparkles me-1"></i>{{ ps.landing_hero_badge }}
+                </span>
+                <h1 class="display-5 fw-bold lh-sm mb-3 sr-gradient-text">{{ ps.landing_hero_title }}</h1>
+                <p class="lead text-secondary mb-4" style="font-size:1.08rem;">{{ ps.landing_hero_subtitle }}</p>
+                <div class="d-flex flex-wrap gap-3 mb-4">
+                    <a href="{% url 'register' %}" class="btn sr-btn-gradient btn-lg px-4 py-2 rounded-3 fw-semibold">
+                        {{ ps.landing_cta_text }} <i class="fa-solid fa-arrow-right ms-2"></i>
+                    </a>
+                    {% if ps.landing_show_pricing %}
+                    <a href="#pricing" class="btn btn-outline-dark btn-lg px-4 py-2 rounded-3 fw-semibold">
+                        Explore Plans
+                    </a>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-4 text-muted small pt-2">
+                    <span><i class="fa-brands fa-whatsapp text-success me-1"></i>WhatsApp Cloud API</span>
+                    <span><i class="fa-brands fa-facebook text-primary me-1"></i>Messenger &amp; Pages</span>
+                    <span><i class="fa-brands fa-instagram text-danger me-1"></i>Instagram Pro</span>
+                    <span><i class="fa-solid fa-robot text-indigo me-1"></i>Multi-Model AI Failover</span>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="sr-hero-frame">
+                    <img src="{% static 'images/landing/hero-dashboard.jpg' %}" alt="{{ ps.platform_name }} AI Dashboard Preview">
+                    <div class="sr-float-pill sr-pill-top text-success">
+                        <i class="fa-solid fa-circle-check me-1"></i>99.9% AI Auto-Failover Active
+                    </div>
+                    <div class="sr-float-pill sr-pill-bottom text-dark">
+                        <i class="fa-solid fa-chart-line text-primary me-1"></i>Unified Inbox &bull; CRM &bull; BI
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Channel & Capability Strip -->
+<section class="py-4 border-top border-bottom bg-white">
+    <div class="container">
+        <div class="row text-center g-3 align-items-center">
+            <div class="col-6 col-md-3"><div class="fw-bold h4 mb-0 text-dark">3-in-1</div><div class="small text-muted">WhatsApp, FB &amp; IG Inbox</div></div>
+            <div class="col-6 col-md-3"><div class="fw-bold h4 mb-0 text-primary">RAG AI</div><div class="small text-muted">Knowledge-Grounded Replies</div></div>
+            <div class="col-6 col-md-3"><div class="fw-bold h4 mb-0 text-success">Full CRM</div><div class="small text-muted">Leads, Sales &amp; PDF Invoices</div></div>
+            <div class="col-6 col-md-3"><div class="fw-bold h4 mb-0 text-dark">Live BI</div><div class="small text-muted">CSV, XLSX &amp; PDF Exports</div></div>
+        </div>
+    </div>
+</section>
+
+<!-- Interactive Module Showcase -->
+<section id="features" class="py-5 bg-light">
+    <div class="container py-3 sr-reveal">
+        <div class="text-center mb-4">
+            <span class="text-uppercase small fw-bold text-primary">All-In-One Platform</span>
+            <h2 class="h2 fw-bold mt-1">Explore Every Workspace Module</h2>
+            <p class="text-muted mx-auto" style="max-width:620px;">Click any module below to see how {{ ps.platform_name }} replaces disconnected tools with one multi-tenant AI suite.</p>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-center gap-2 mb-4" id="moduleTabs">
+            <button type="button" class="sr-tab-btn active" data-tab="inbox"><i class="fa-solid fa-inbox me-1"></i>Unified Inbox</button>
+            <button type="button" class="sr-tab-btn" data-tab="ai"><i class="fa-solid fa-brain me-1"></i>AI Engine &amp; RAG</button>
+            <button type="button" class="sr-tab-btn" data-tab="crm"><i class="fa-solid fa-briefcase me-1"></i>CRM &amp; Sales</button>
+            <button type="button" class="sr-tab-btn" data-tab="campaigns"><i class="fa-solid fa-bullhorn me-1"></i>Campaigns</button>
+            <button type="button" class="sr-tab-btn" data-tab="studio"><i class="fa-solid fa-pen-nib me-1"></i>Content Studio</button>
+            <button type="button" class="sr-tab-btn" data-tab="analytics"><i class="fa-solid fa-chart-pie me-1"></i>BI &amp; Reports</button>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-4 p-4 bg-white" id="modulePreviewCard">
+            <div class="row align-items-center g-4">
+                <div class="col-md-7">
+                    <span class="badge bg-primary bg-opacity-10 text-primary mb-2" id="modBadge">OMNICHANNEL INBOX</span>
+                    <h3 class="fw-bold mb-2" id="modTitle">Unified Inbox for WhatsApp, Messenger &amp; Instagram</h3>
+                    <p class="text-secondary mb-3" id="modDesc">Manage every customer conversation in real time with WebSockets, team assignment, delivery/read receipts, and seamless AI-to-human handoff.</p>
+                    <ul class="list-unstyled small mb-0" id="modBullets">
+                        <li class="mb-2"><i class="fa-solid fa-check text-success me-2"></i>Official Meta Graph API v22.0 &amp; signed webhook verification</li>
+                        <li class="mb-2"><i class="fa-solid fa-check text-success me-2"></i>24-hour messaging window enforcement &amp; template replies</li>
+                        <li><i class="fa-solid fa-check text-success me-2"></i>Private media attachments &amp; full team audit trail</li>
+                    </ul>
+                </div>
+                <div class="col-md-5">
+                    <div class="p-4 rounded-4 text-white" style="background: linear-gradient(135deg, #0f172a, #312e81);">
+                        <div class="small text-uppercase opacity-75 mb-1">Live Capability Snapshot</div>
+                        <div class="h4 fw-bold mb-2" id="modStat">Real-Time Team Routing</div>
+                        <p class="small opacity-75 mb-0" id="modSub">Zero lost messages, role-based agent permissions, and instant context from CRM &amp; Knowledge Base.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Visual Workflow Section -->
+<section id="workflow" class="py-5 bg-white">
+    <div class="container py-3 sr-reveal">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <img src="{% static 'images/landing/ai-workflow.jpg' %}" alt="AI Automation & CRM Workflow" class="img-fluid rounded-4 shadow-sm border">
+            </div>
+            <div class="col-lg-6">
+                <span class="text-uppercase small fw-bold text-primary">Intelligent Automation</span>
+                <h2 class="h2 fw-bold mt-1 mb-3">From First Message to Closed Revenue — Automated</h2>
+                <p class="text-secondary mb-4">Connect your channels once, upload your business docs to the RAG Knowledge Base, and let Super Admin's multi-model AI pool power every workflow reliably.</p>
+                <div class="d-flex flex-column gap-3">
+                    <div class="card sr-feature-card p-3 shadow-sm">
+                        <div class="d-flex gap-3">
+                            <span class="badge rounded-circle d-flex align-items-center justify-content-center bg-primary text-white" style="width:32px;height:32px;">1</span>
+                            <div><h6 class="fw-bold mb-1">Connect Meta &amp; WhatsApp Channels</h6><p class="small text-muted mb-0">Secure OAuth with encrypted token storage and plan-based channel limits.</p></div>
+                        </div>
+                    </div>
+                    <div class="card sr-feature-card p-3 shadow-sm">
+                        <div class="d-flex gap-3">
+                            <span class="badge rounded-circle d-flex align-items-center justify-content-center bg-success text-white" style="width:32px;height:32px;">2</span>
+                            <div><h6 class="fw-bold mb-1">Multi-Model AI with Auto-Failover</h6><p class="small text-muted mb-0">If one model hits its token limit or rate limit, requests automatically switch to the next healthy model.</p></div>
+                        </div>
+                    </div>
+                    <div class="card sr-feature-card p-3 shadow-sm">
+                        <div class="d-flex gap-3">
+                            <span class="badge rounded-circle d-flex align-items-center justify-content-center bg-dark text-white" style="width:32px;height:32px;">3</span>
+                            <div><h6 class="fw-bold mb-1">Convert Leads, Publish Content &amp; Track BI</h6><p class="small text-muted mb-0">Generate CRM sales, invoices, campaigns, scheduled social posts, and exportable BI reports.</p></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Dynamic Subscription Pricing Section (Managed from Super Admin) -->
+{% if ps.landing_show_pricing %}
+<section id="pricing" class="py-5 bg-light border-top">
+    <div class="container py-3 sr-reveal">
+        <div class="text-center mb-4">
+            <span class="text-uppercase small fw-bold text-primary">Flexible SaaS Plans</span>
+            <h2 class="h2 fw-bold mt-1">Simple, Transparent Business Subscriptions</h2>
+            <p class="text-muted small mb-3">Plans, quotas, and pricing are managed live from the Super Admin panel.</p>
+            <div class="d-inline-flex align-items-center bg-white border rounded-pill p-1 shadow-sm" id="billingToggle">
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold btn-primary" data-interval="MONTHLY">Monthly</button>
+                <button type="button" class="btn btn-sm rounded-pill px-3 fw-semibold text-muted" data-interval="YEARLY">Yearly</button>
+            </div>
+        </div>
+
+        <div class="row g-4 justify-content-center">
+            {% for plan in plans %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card sr-plan-card shadow-sm p-4 h-100 d-flex flex-column justify-content-between {% if plan.plan_type == 'PROFESSIONAL' %}sr-plan-featured{% endif %}">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge {% if plan.plan_type == 'PROFESSIONAL' %}bg-primary{% else %}bg-light text-dark border{% endif %}">
+                                {{ plan.plan_type }}
+                            </span>
+                            {% if plan.trial_days > 0 %}
+                            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                                {{ plan.trial_days }}-day free trial
+                            </span>
+                            {% endif %}
+                        </div>
+                        <h4 class="fw-bold mt-2">{{ plan.name }}</h4>
+                        <p class="small text-muted">{{ plan.description }}</p>
+
+                        <div class="my-3 py-2 border-top border-bottom">
+                            {% for pr in plan.prices.all %}
+                            {% if pr.is_active %}
+                            <div class="sr-price-row" data-interval="{{ pr.billing_interval }}">
+                                <span class="h2 fw-bold text-dark">{{ pr.amount }} {{ pr.currency }}</span>
+                                <span class="small text-muted">/ {{ pr.get_billing_interval_display|lower }}</span>
+                            </div>
+                            {% endif %}
+                            {% empty %}
+                            <div class="text-muted small">Contact us for custom pricing</div>
+                            {% endfor %}
+                        </div>
+
+                        <ul class="list-unstyled small mb-4">
+                            {% for f in plan.features.all %}
+                            <li class="mb-2 d-flex align-items-start gap-2">
+                                {% if f.is_enabled %}
+                                <i class="fa-solid fa-circle-check text-success mt-1"></i>
+                                {% else %}
+                                <i class="fa-solid fa-circle-xmark text-muted mt-1"></i>
+                                {% endif %}
+                                <span>
+                                    {{ f.label|default:f.feature_key }}:
+                                    <strong>{% if f.limit_value is not None %}{{ f.limit_value }} {{ f.unit }}{% elif f.is_enabled %}Included{% else %}Not included{% endif %}</strong>
+                                </span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <a href="{% url 'register' %}?plan={{ plan.slug }}" class="btn {% if plan.plan_type == 'PROFESSIONAL' %}sr-btn-gradient{% else %}btn-outline-primary{% endif %} w-100 py-2 fw-semibold rounded-3">
+                        Choose {{ plan.name }}
+                    </a>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-md-6 text-center text-muted py-4">
+                No public plans configured yet. <a href="{% url 'register' %}" class="fw-semibold">Create an account</a> or configure plans in Super Admin.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- FAQ Section -->
+<section id="faq" class="py-5 bg-white border-top">
+    <div class="container py-2" style="max-width:780px;">
+        <h3 class="fw-bold text-center mb-4">Frequently Asked Questions</h3>
+        <div class="accordion" id="landingFaq">
+            <div class="accordion-item border rounded-3 mb-2">
+                <h2 class="accordion-header"><button class="accordion-button fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">How do businesses connect AI and social channels?</button></h2>
+                <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#landingFaq"><div class="accordion-body small text-secondary">Once you register and choose a subscription plan, AI works automatically via our multi-model Super Admin AI pool, and you can connect WhatsApp, Facebook Pages, and Instagram Professional accounts in a few clicks.</div></div>
+            </div>
+            <div class="accordion-item border rounded-3 mb-2">
+                <h2 class="accordion-header"><button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">Can we upgrade or downgrade our business plan anytime?</button></h2>
+                <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#landingFaq"><div class="accordion-body small text-secondary">Yes. Upgrades apply immediately upon payment verification, and downgrades can be scheduled cleanly for the end of your billing period without losing any business data.</div></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 text-white" style="background: #0f172a;">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <div>&copy; {{ ps.platform_name }} &mdash; Multi-Tenant AI Engagement &amp; Growth SaaS</div>
+        <div class="text-white-50">{% if ps.support_email %}Support: {{ ps.support_email }}{% endif %}</div>
+    </div>
+</footer>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    // 1. Scroll-reveal animation
+    const obs = new IntersectionObserver((entries) => {
+        entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.sr-reveal').forEach(el => obs.observe(el));
+
+    // 2. Interactive Module Tabs
+    const modules = {
+        inbox: {
+            badge: 'OMNICHANNEL INBOX',
+            title: 'Unified Inbox for WhatsApp, Messenger & Instagram',
+            desc: 'Manage every customer conversation in real time with WebSockets, team assignment, delivery/read receipts, and seamless AI-to-human handoff.',
+            bullets: [
+                'Official Meta Graph API v22.0 & signed webhook verification',
+                '24-hour messaging window enforcement & template replies',
+                'Private media attachments & full team audit trail'
+            ],
+            stat: 'Real-Time Team Routing',
+            sub: 'Zero lost messages, role-based agent permissions, and instant context from CRM & Knowledge Base.'
+        },
+        ai: {
+            badge: 'AI INTELLIGENCE ENGINE',
+            title: 'Knowledge-Grounded AI with Multi-Model Auto-Failover',
+            desc: 'Upload PDFs and business FAQs into your private RAG Knowledge Base. Powered automatically by Super Admin’s multi-key, multi-model failover pool.',
+            bullets: [
+                'Automatic switch to backup model if token limit or rate limit hits',
+                'Intent, sentiment, and confidence scoring on every inbound message',
+                'Human handover triggers & hallucination guardrails'
+            ],
+            stat: 'Zero-Downtime AI Pool',
+            sub: 'Businesses work immediately with zero .env configuration.'
+        },
+        crm: {
+            badge: 'CRM & FINANCIAL INTEGRITY',
+            title: 'Leads, Pipeline, Quotations, Invoices & Payment Reversals',
+            desc: 'Convert inbox conversations directly into qualified leads and track sales, partial payments, refunds, and immutable invoice records.',
+            bullets: [
+                'Decimal financial precision with payment reversal audit trails',
+                'Role-scoped lead assignment & follow-up reminders',
+                'Salesperson targets & commission tracking'
+            ],
+            stat: 'Audit-Ready Revenue',
+            sub: 'Clear separation of booked sales, collected cash, reversals, and receivables.'
+        },
+        campaigns: {
+            badge: 'OMNICHANNEL CAMPAIGNS',
+            title: 'Compliant Broadcasts with Opt-Out & Idempotent Dispatch',
+            desc: 'Launch WhatsApp and Messenger campaigns to targeted CRM segments with consent enforcement, suppression lists, and crash-safe Celery queues.',
+            bullets: [
+                'Suppression & opt-out checks before every send',
+                'Distinguishes provider acceptance from delivered & read receipts',
+                'Campaign conversion attribution to CRM leads & sales'
+            ],
+            stat: 'Safe High-Volume Dispatch',
+            sub: 'No duplicate messages even across worker restarts.'
+        },
+        studio: {
+            badge: 'CONTENT STUDIO & SCHEDULER',
+            title: 'Schedule & Publish to Facebook Pages & Instagram Pro',
+            desc: 'Draft posts with AI captions, manage private media assets, enforce multi-step approvals, and publish across platforms independently.',
+            bullets: [
+                'Approval invalidation on post edits & separation of duties',
+                'Signed short-lived HTTPS media delivery for Meta crawlers',
+                'Partial-success recovery & manual timeout reconciliation'
+            ],
+            stat: 'Multi-Platform Publishing',
+            sub: 'Facebook Page & Instagram Reels/Carousel support via Graph API v22.0.'
+        },
+        analytics: {
+            badge: 'BUSINESS INTELLIGENCE',
+            title: 'Centralized BI Dashboard, Custom Reports & Export Center',
+            desc: 'Track Inbox response times, AI costs, CRM cash flow, Campaign ROI, Social insights, and Team KPIs in one timezone-aware dashboard.',
+            bullets: [
+                'Allowlisted custom report builder (no arbitrary SQL)',
+                'Time-limited CSV, Excel (XLSX), and PDF exports',
+                'Strict tenant-isolated caching & daily KPI snapshots'
+            ],
+            stat: 'CSV • XLSX • PDF Exports',
+            sub: 'Actionable cross-module metrics with previous-period comparisons.'
+        }
+    };
+
+    document.querySelectorAll('#moduleTabs .sr-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#moduleTabs .sr-tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const m = modules[btn.dataset.tab];
+            if (!m) return;
+            document.getElementById('modBadge').textContent = m.badge;
+            document.getElementById('modTitle').textContent = m.title;
+            document.getElementById('modDesc').textContent = m.desc;
+            document.getElementById('modStat').textContent = m.stat;
+            document.getElementById('modSub').textContent = m.sub;
+            document.getElementById('modBullets').innerHTML = m.bullets
+                .map(b => `<li class="mb-2"><i class="fa-solid fa-check text-success me-2"></i>${b}</li>`).join('');
+        });
+    });
+
+    // 3. Monthly / Yearly Pricing Toggle (keeps cards visible if only one interval exists)
+    function applyInterval(interval) {
+        document.querySelectorAll('.sr-plan-card').forEach(card => {
+            const rows = Array.from(card.querySelectorAll('.sr-price-row'));
+            if (rows.length <= 1) return;
+            const hasMatch = rows.some(r => r.dataset.interval === interval);
+            if (!hasMatch) return;
+            rows.forEach(r => { r.style.display = (r.dataset.interval === interval) ? 'block' : 'none'; });
+        });
+    }
+    const toggleBtns = document.querySelectorAll('#billingToggle button');
+    toggleBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            toggleBtns.forEach(b => {
+                b.classList.remove('btn-primary');
+                b.classList.add('text-muted');
+            });
+            btn.classList.add('btn-primary');
+            btn.classList.remove('text-muted');
+            applyInterval(btn.dataset.interval);
+        });
+    });
+    applyInterval('MONTHLY');
+})();
+</script>
+{% endblock %}

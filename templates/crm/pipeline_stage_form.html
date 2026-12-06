@@ -1,0 +1,38 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{% if is_create %}Add Stage{% else %}Edit Stage{% endif %} — SocialReach AI{% endblock %}
+{% block page_title %}{% if is_create %}Create Pipeline Stage{% else %}Edit Pipeline Stage{% endif %}{% endblock %}
+{% block breadcrumb_item %}Stage Form{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Stage Name *</label>
+                    <input type="text" name="name" class="form-control form-control-sm" value="{{ stage.name|default:'' }}" required>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Sort Order</label>
+                        <input type="number" name="order" class="form-control form-control-sm" value="{{ stage.order|default:0 }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Win Probability (%)</label>
+                        <input type="number" name="probability" class="form-control form-control-sm" value="{{ stage.probability|default:50 }}">
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label small fw-semibold">Stage Badge Color</label>
+                    <input type="color" name="color" class="form-control form-control-color w-100" value="{{ stage.color|default:'#6366f1' }}">
+                </div>
+                <div class="d-flex justify-content-between">
+                    <a href="{% url 'crm_pipeline_stages' %}" class="btn btn-light btn-sm">Cancel</a>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Save Stage</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

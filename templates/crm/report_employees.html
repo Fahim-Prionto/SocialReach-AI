@@ -1,0 +1,27 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Employee Report — SocialReach AI{% endblock %}
+{% block page_title %}Team Performance Analytics{% endblock %}
+{% block breadcrumb_item %}Employee Report{% endblock %}
+
+{% block dashboard_content %}
+<div class="card border-0 shadow-sm p-4">
+    <h6 class="fw-bold mb-3">Sales Performance by Team Member</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead class="table-light small"><tr><th>Employee</th><th>Leads Assigned</th><th>Deals Closed</th><th>Revenue</th></tr></thead>
+            <tbody class="small">
+                {% for e in employees %}
+                <tr>
+                    <td class="fw-bold">{{ e.user.get_full_name|default:e.user.email }}</td>
+                    <td>{{ e.assigned_leads_count }}</td>
+                    <td>{{ e.sales_count }}</td>
+                    <td class="fw-bold text-success">{{ crm_settings.currency_symbol }} {{ e.total_sales_value|floatformat:2 }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">No data available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

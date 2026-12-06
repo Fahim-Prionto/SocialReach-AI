@@ -1,0 +1,48 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{{ employee.get_full_name|default:employee.email }} — Performance{% endblock %}
+{% block page_title %}{{ employee.get_full_name|default:employee.email }}{% endblock %}
+{% block breadcrumb_item %}Employee Performance{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-primary">
+            <span class="text-muted small">Total Sales Volume</span>
+            <h4 class="fw-bold my-1 text-dark">{{ crm_settings.currency_symbol }} {{ total_sales_volume|floatformat:2 }}</h4>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-success">
+            <span class="text-muted small">Deals Closed</span>
+            <h4 class="fw-bold my-1 text-success">{{ closed_sales_count }}</h4>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-warning">
+            <span class="text-muted small">Total Commission Earned</span>
+            <h4 class="fw-bold my-1 text-warning">{{ crm_settings.currency_symbol }} {{ total_commission|floatformat:2 }}</h4>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm p-4">
+    <h6 class="fw-bold mb-3"><i class="fa-solid fa-list-check text-primary me-2"></i>Assigned Leads</h6>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead class="table-light small"><tr><th>Lead</th><th>Stage</th><th>Value</th><th>Status</th></tr></thead>
+            <tbody class="small">
+                {% for l in assigned_leads %}
+                <tr>
+                    <td><a href="{% url 'crm_lead_detail' l.pk %}" class="fw-bold text-dark text-decoration-none">{{ l.name }}</a></td>
+                    <td><span class="badge bg-light text-dark border">{{ l.stage.name }}</span></td>
+                    <td class="fw-semibold">{{ crm_settings.currency_symbol }} {{ l.estimated_value|default:"0.00" }}</td>
+                    <td>{% if l.is_converted %}<span class="badge bg-success">Converted</span>{% else %}<span class="badge bg-secondary">Active</span>{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">No leads currently assigned.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

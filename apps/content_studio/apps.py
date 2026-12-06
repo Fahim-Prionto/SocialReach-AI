@@ -2,4 +2,9 @@ from django.apps import AppConfig
 
 
 class ContentStudioConfig(AppConfig):
-    name = 'content_studio'
+    default_auto_field = 'django.db.models.BigAutoField'
+    name = 'apps.content_studio'
+    verbose_name = 'Content Studio & Social Scheduler'
+
+    def ready(self):
+        import apps.content_studio.signals  # noqa: F401

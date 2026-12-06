@@ -1,0 +1,42 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Create Commission Rule — SocialReach AI{% endblock %}
+{% block page_title %}New Commission Rule{% endblock %}
+{% block breadcrumb_item %}Rule Form{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Rule Title *</label>
+                    <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g. Standard 5% Sales Agent" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Rule Type *</label>
+                    <select name="rule_type" class="form-select form-select-sm">
+                        <option value="PERCENTAGE">Percentage of Deal</option>
+                        <option value="FIXED">Fixed Amount per Deal</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Rate (% or Fixed Amount) *</label>
+                    <input type="number" step="0.01" name="rate" class="form-control form-control-sm" required>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label small fw-semibold">Calculation Basis *</label>
+                    <select name="calculation_basis" class="form-select form-select-sm">
+                        <option value="SALE_COMPLETED">On Sale Order Completed</option>
+                        <option value="PAYMENT_COLLECTED">On Payment Cash Collected</option>
+                    </select>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <a href="{% url 'crm_commission_rules' %}" class="btn btn-light btn-sm">Cancel</a>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Save Rule</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,576 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}{% if is_edit %}Edit Campaign — {{ campaign.name }}{% else %}Campaign Creation Wizard — SocialReach AI{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Campaign{% else %}Create New Campaign{% endif %}{% endblock %}
+{% block breadcrumb_item %}<a href="{% url 'campaign_dashboard' %}" class="text-decoration-none">Campaigns</a> / Wizard{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <form method="post" enctype="multipart/form-data" id="campaignWizardForm">
+            {% csrf_token %}
+
+            <!-- Wizard Progress Nav -->
+            <ul class="nav nav-pills nav-justified mb-4 bg-white p-2 rounded-3 shadow-sm border" id="wizardTabs" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active fw-bold small" id="step1-tab" data-bs-toggle="pill" data-bs-target="#step1" type="button">
+                        <span class="badge bg-primary me-1">1</span> Basic Info
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-bold small" id="step2-tab" data-bs-toggle="pill" data-bs-target="#step2" type="button">
+                        <span class="badge bg-secondary me-1">2</span> Channel
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-bold small" id="step3-tab" data-bs-toggle="pill" data-bs-target="#step3" type="button">
+                        <span class="badge bg-secondary me-1">3</span> Audience
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-bold small" id="step4-tab" data-bs-toggle="pill" data-bs-target="#step4" type="button">
+                        <span class="badge bg-secondary me-1">4</span> Composer & AI
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button class="nav-link fw-bold small" id="step5-tab" data-bs-toggle="pill" data-bs-target="#step5" type="button">
+                        <span class="badge bg-secondary me-1">5</span> Review & Schedule
+                    </button>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- STEP 1: Basic Information -->
+                <div class="tab-pane fade show active" id="step1" role="tabpanel">
+                    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+                        <h5 class="fw-bold mb-1 text-dark">Step 1: Campaign Information</h5>
+                        <p class="text-muted small mb-4">Set up your campaign name, strategic objective, and internal notes.</p>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Campaign Name <span class="text-danger">*</span></label>
+                            {{ form.name }}
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Campaign Type</label>
+                                {{ form.campaign_type }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Campaign Objective</label>
+                                {{ form.objective }}
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Internal Description / Notes</label>
+                            {{ form.description }}
+                        </div>
+                        <div class="d-flex justify-content-end">
+                            <button type="button" class="btn btn-primary btn-sm px-4" onclick="goToStep('step2')">Next: Select Channel <i class="fa-solid fa-arrow-right ms-1"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 2: Channel Selection -->
+                <div class="tab-pane fade" id="step2" role="tabpanel">
+                    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+                        <h5 class="fw-bold mb-1 text-dark">Step 2: Choose Delivery Channel</h5>
+                        <p class="text-muted small mb-4">Select the connected communication channel and identity through which this campaign will broadcast.</p>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4">
+                                <div class="form-check p-3 border rounded-3 h-100 bg-light channel-card" onclick="document.getElementById('opt_whatsapp').checked = true; updateChannelType('WHATSAPP');">
+                                    <input class="form-check-input" type="radio" name="channel_type" id="opt_whatsapp" value="WHATSAPP" {% if form.channel_type.value == 'WHATSAPP' or not form.channel_type.value %}checked{% endif %}>
+                                    <label class="form-check-label ms-2 cursor-pointer" for="opt_whatsapp">
+                                        <i class="fa-brands fa-whatsapp text-success fa-xl d-block mb-2"></i>
+                                        <strong class="d-block text-dark">WhatsApp</strong>
+                                        <small class="text-muted">Cloud API official templates and broadcasts.</small>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check p-3 border rounded-3 h-100 bg-light channel-card" onclick="document.getElementById('opt_facebook').checked = true; updateChannelType('FACEBOOK');">
+                                    <input class="form-check-input" type="radio" name="channel_type" id="opt_facebook" value="FACEBOOK" {% if form.channel_type.value == 'FACEBOOK' %}checked{% endif %}>
+                                    <label class="form-check-label ms-2 cursor-pointer" for="opt_facebook">
+                                        <i class="fa-brands fa-facebook-messenger text-primary fa-xl d-block mb-2"></i>
+                                        <strong class="d-block text-dark">Facebook Messenger</strong>
+                                        <small class="text-muted">Broadcast to eligible Page contacts.</small>
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check p-3 border rounded-3 h-100 bg-light channel-card" onclick="document.getElementById('opt_instagram').checked = true; updateChannelType('INSTAGRAM');">
+                                    <input class="form-check-input" type="radio" name="channel_type" id="opt_instagram" value="INSTAGRAM" {% if form.channel_type.value == 'INSTAGRAM' %}checked{% endif %}>
+                                    <label class="form-check-label ms-2 cursor-pointer" for="opt_instagram">
+                                        <i class="fa-brands fa-instagram text-danger fa-xl d-block mb-2"></i>
+                                        <strong class="d-block text-dark">Instagram DM</strong>
+                                        <small class="text-muted">Direct messaging via Instagram Professional.</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Select Specific Channel Connection <span class="text-danger">*</span></label>
+                            {{ form.channel_connection }}
+                            <div class="form-text">Choose which verified business account or phone number will dispatch messages.</div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="goToStep('step1')"><i class="fa-solid fa-arrow-left me-1"></i> Back</button>
+                            <button type="button" class="btn btn-primary btn-sm px-4" onclick="goToStep('step3')">Next: Define Audience <i class="fa-solid fa-arrow-right ms-1"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 3: Audience Selection -->
+                <div class="tab-pane fade" id="step3" role="tabpanel">
+                    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+                        <h5 class="fw-bold mb-1 text-dark">Step 3: Target Audience & Segmentation</h5>
+                        <p class="text-muted small mb-4">Target active CRM customers, leads by stage, or saved dynamic segments.</p>
+
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Audience Source</label>
+                                <select name="source_type" id="audienceSourceType" class="form-select" onchange="toggleAudienceFilters();">
+                                    <option value="CUSTOMERS" selected>CRM Customers</option>
+                                    <option value="LEADS">CRM Leads</option>
+                                    <option value="ALL">All Contacts & Leads</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Or Load Saved Segment</label>
+                                {{ form.audience_segment }}
+                            </div>
+                        </div>
+
+                        <!-- Customer Filters -->
+                        <div id="customerFiltersBox" class="p-3 border rounded-3 bg-light mb-3">
+                            <h6 class="fw-bold text-dark mb-2">Filter by Customer Category</h6>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                {% for cat in customer_categories %}
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="customer_categories" id="cat_{{ cat.0 }}" value="{{ cat.0 }}">
+                                    <label class="form-check-label small" for="cat_{{ cat.0 }}">{{ cat.1 }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <label class="form-label fw-semibold small">Tags (comma-separated)</label>
+                            <input type="text" name="customer_tags" class="form-control form-control-sm" placeholder="e.g. vip, retail, blackfriday">
+                        </div>
+
+                        <!-- Lead Filters -->
+                        <div id="leadFiltersBox" class="p-3 border rounded-3 bg-light mb-3 d-none">
+                            <h6 class="fw-bold text-dark mb-2">Filter by Lead Pipeline Stage</h6>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for stage in pipeline_stages %}
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" name="lead_stages" id="stg_{{ stage.id }}" value="{{ stage.id }}">
+                                    <label class="form-check-label small" for="stg_{{ stage.id }}">{{ stage.name }}</label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Live Audience Eligibility Calculator -->
+                        <div class="p-3 bg-white border border-primary-subtle rounded-3 mb-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-bold text-primary"><i class="fa-solid fa-users me-2"></i>Audience Eligibility Preview</span>
+                                    <div class="small text-muted" id="previewEligibilityText">Click preview to calculate eligible recipients, opt-outs, and duplicates.</div>
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="calculateAudiencePreview();">
+                                    <i class="fa-solid fa-calculator me-1"></i> Preview Count
+                                </button>
+                            </div>
+                            <div id="previewResultsBadge" class="mt-2 d-none">
+                                <span class="badge bg-success me-2" id="badgeEligible">0 Eligible</span>
+                                <span class="badge bg-secondary me-2" id="badgeExcluded">0 Excluded</span>
+                                <small class="text-muted" id="badgeBreakdown"></small>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="goToStep('step2')"><i class="fa-solid fa-arrow-left me-1"></i> Back</button>
+                            <button type="button" class="btn btn-primary btn-sm px-4" onclick="goToStep('step4')">Next: Compose Message <i class="fa-solid fa-arrow-right ms-1"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 4: Composer & AI Assistant -->
+                <div class="tab-pane fade" id="step4" role="tabpanel">
+                    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <h5 class="fw-bold mb-0 text-dark">Step 4: Campaign Message Composer</h5>
+                                <p class="text-muted small mb-0">Craft your message, attach media, and use the AI Campaign Assistant.</p>
+                            </div>
+                            <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#aiAssistantModal">
+                                <i class="fa-solid fa-wand-magic-sparkles me-1"></i> AI Assistant
+                            </button>
+                        </div>
+
+                        <!-- Dynamic Variable Insertion Pills -->
+                        <div class="mb-2">
+                            <span class="small text-muted me-2">Insert Variable:</span>
+                            <button type="button" class="btn btn-xs btn-light border py-0 px-2 me-1" onclick="insertVariable('{{first_name}}')">+ First Name</button>
+                            <button type="button" class="btn btn-xs btn-light border py-0 px-2 me-1" onclick="insertVariable('{{customer_name}}')">+ Full Name</button>
+                            <button type="button" class="btn btn-xs btn-light border py-0 px-2 me-1" onclick="insertVariable('{{business_name}}')">+ Business</button>
+                            <button type="button" class="btn btn-xs btn-light border py-0 px-2 me-1" onclick="insertVariable('{{company}}')">+ Company</button>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Message Body <span class="text-danger">*</span></label>
+                            {{ form.message_body }}
+                            <div class="d-flex justify-content-between form-text">
+                                <span>Personalized placeholders will be replaced per recipient upon broadcast.</span>
+                                <span id="charCount">0 characters</span>
+                            </div>
+                        </div>
+
+                        <!-- CTA & Media -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">CTA Button Text</label>
+                                {{ form.cta_title }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">CTA Target URL</label>
+                                {{ form.cta_url }}
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Media Image / Banner URL</label>
+                                {{ form.media_url }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Or Upload File Attachment</label>
+                                {{ form.media_file }}
+                            </div>
+                        </div>
+
+                        <!-- WhatsApp Official Template Name (Visible when WhatsApp selected) -->
+                        <div id="whatsappOfficialSection" class="p-3 border rounded-3 bg-light mb-4">
+                            <h6 class="fw-bold text-dark mb-1"><i class="fa-brands fa-whatsapp text-success me-1"></i>Official WhatsApp Template (Optional)</h6>
+                            <small class="text-muted d-block mb-2">If sending outside the 24-hour service window, specify your Meta-approved template name.</small>
+                            {{ form.whatsapp_template_name }}
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="goToStep('step3')"><i class="fa-solid fa-arrow-left me-1"></i> Back</button>
+                            <button type="button" class="btn btn-primary btn-sm px-4" onclick="goToStep('step5')">Next: Review & Schedule <i class="fa-solid fa-arrow-right ms-1"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 5: Review & Schedule -->
+                <div class="tab-pane fade" id="step5" role="tabpanel">
+                    <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+                        <h5 class="fw-bold mb-1 text-dark">Step 5: Review & Schedule Broadcast</h5>
+                        <p class="text-muted small mb-4">Review campaign configuration and schedule delivery time.</p>
+
+                        <div class="p-3 border rounded-3 bg-light mb-4">
+                            <div class="row g-2">
+                                <div class="col-sm-6">
+                                    <span class="text-muted small d-block">Channel:</span>
+                                    <strong id="reviewChannelText">WhatsApp</strong>
+                                </div>
+                                <div class="col-sm-6">
+                                    <span class="text-muted small d-block">Monthly Quota Remaining:</span>
+                                    <strong>{{ settings.remaining_quota }} messages</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Schedule Date & Time</label>
+                                {{ form.scheduled_at }}
+                                <div class="form-text">Leave blank to save as draft or send immediately.</div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold">Timezone</label>
+                                {{ form.timezone }}
+                            </div>
+                        </div>
+
+                        {% if settings.require_approval %}
+                        <div class="alert alert-warning small mb-4">
+                            <i class="fa-solid fa-circle-exclamation me-1"></i> Note: Business Admin approval is required before this campaign executes.
+                        </div>
+                        {% endif %}
+
+                        <div class="d-flex justify-content-between">
+                            <button type="button" class="btn btn-outline-secondary btn-sm px-3" onclick="goToStep('step4')"><i class="fa-solid fa-arrow-left me-1"></i> Back</button>
+                            <div class="d-flex gap-2">
+                                <button type="submit" name="wizard_action" value="save_draft" class="btn btn-outline-secondary btn-sm px-3">
+                                    <i class="fa-solid fa-floppy-disk me-1"></i> Save Draft
+                                </button>
+                                <button type="submit" name="wizard_action" value="schedule" class="btn btn-success btn-sm px-4">
+                                    <i class="fa-solid fa-paper-plane me-1"></i> Schedule & Launch
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Live Mobile Preview Column -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-3 p-3 bg-white sticky-top" style="top: 80px;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-mobile-screen text-muted me-2"></i>Live Recipient Preview</h6>
+                <span class="badge bg-light text-dark border" id="previewChannelBadge">WhatsApp</span>
+            </div>
+
+            <!-- Mobile mockup frame -->
+            <div class="border rounded-4 p-2 bg-light shadow-sm" style="min-height: 400px; max-width: 320px; margin: 0 auto;">
+                <div class="bg-dark text-white rounded-3 p-2 small d-flex justify-content-between align-items-center mb-2" style="font-size: 0.7rem;">
+                    <span>9:41 AM</span>
+                    <span id="previewHeaderTitle">{{ business.name }}</span>
+                    <span><i class="fa-solid fa-signal me-1"></i><i class="fa-solid fa-wifi me-1"></i><i class="fa-solid fa-battery-full"></i></span>
+                </div>
+
+                <!-- Chat Bubble Preview -->
+                <div class="p-2.5 bg-white rounded-3 shadow-xs border mb-2" style="font-size: 0.82rem; word-break: break-word;">
+                    <div id="previewMediaBox" class="mb-2 d-none">
+                        <img id="previewImageTag" src="" class="img-fluid rounded border" alt="Media Preview">
+                    </div>
+                    <div id="previewBubbleText" class="text-dark">
+                        Hello John, this is an interactive preview of your message.
+                    </div>
+                    <div class="text-end text-muted mt-1" style="font-size: 0.65rem;">
+                        Just now <i class="fa-solid fa-check text-muted ms-1"></i>
+                    </div>
+                </div>
+
+                <!-- Preview CTA Button -->
+                <div id="previewCtaBox" class="d-none">
+                    <button class="btn btn-sm btn-outline-primary w-100 py-1" style="font-size: 0.75rem;" id="previewCtaButtonText">
+                        Learn More
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Campaign Assistant Modal -->
+<div class="modal fade" id="aiAssistantModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-dark"><i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i>AI Campaign Assistant</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted">Generate high-converting marketing copy grounded in your business products and Knowledge Base.</p>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Campaign Brief / Promotion Goal</label>
+                    <textarea id="aiPromptInput" class="form-control form-control-sm" rows="3" placeholder="e.g. Announce our weekend 20% discount on web development services for existing clients."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Desired Tone</label>
+                    <select id="aiToneSelect" class="form-select form-select-sm">
+                        <option value="PROMOTIONAL">Promotional & Compelling</option>
+                        <option value="FRIENDLY">Warm & Friendly</option>
+                        <option value="PROFESSIONAL">Formal & Professional</option>
+                        <option value="SHORT">Short & Concise (<160 chars)</option>
+                        <option value="URGENT">Polite Urgency (Expiring offer)</option>
+                        <option value="RETENTION">Customer Retention / Loyalty</option>
+                    </select>
+                </div>
+                <div id="aiGeneratingSpinner" class="text-center py-3 d-none">
+                    <div class="spinner-border text-primary spinner-border-sm" role="status"></div>
+                    <span class="small text-muted ms-2">Generating grounded campaign copy...</span>
+                </div>
+                <div id="aiGeneratedResultBox" class="p-2 border rounded bg-light small d-none mb-2">
+                    <strong class="d-block text-dark mb-1">Generated Output:</strong>
+                    <div id="aiResultBody" class="text-muted"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnRunAiGenerate" onclick="callAIGenerator();">
+                    <i class="fa-solid fa-bolt me-1"></i> Generate Draft
+                </button>
+                <button type="button" class="btn btn-success btn-sm d-none" id="btnApplyAiCopy" onclick="applyAICopy();">
+                    <i class="fa-solid fa-check me-1"></i> Apply to Composer
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function goToStep(stepId) {
+    const tabEl = document.getElementById(stepId + '-tab');
+    if (tabEl) {
+        bootstrap.Tab.getOrCreateInstance(tabEl).show();
+    }
+}
+
+function updateChannelType(type) {
+    document.getElementById('previewChannelBadge').innerText = type;
+    document.getElementById('reviewChannelText').innerText = type;
+}
+
+function toggleAudienceFilters() {
+    const src = document.getElementById('audienceSourceType').value;
+    const custBox = document.getElementById('customerFiltersBox');
+    const leadBox = document.getElementById('leadFiltersBox');
+    if (src === 'CUSTOMERS') {
+        custBox.classList.remove('d-none');
+        leadBox.classList.add('d-none');
+    } else if (src === 'LEADS') {
+        custBox.classList.add('d-none');
+        leadBox.classList.remove('d-none');
+    } else {
+        custBox.classList.remove('d-none');
+        leadBox.classList.remove('d-none');
+    }
+}
+
+function insertVariable(v) {
+    const textarea = document.getElementById('campaignMessageBody');
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value;
+    textarea.value = text.substring(0, start) + v + text.substring(end);
+    textarea.focus();
+    textarea.selectionEnd = start + v.length;
+    updateLivePreview();
+}
+
+function updateLivePreview() {
+    const textarea = document.getElementById('campaignMessageBody');
+    const bubble = document.getElementById('previewBubbleText');
+    const counter = document.getElementById('charCount');
+    if (textarea && bubble) {
+        let val = textarea.value.trim() || 'Hello John, this is an interactive preview of your message.';
+        val = val.replace(/\{\{first_name\}\}/g, 'John');
+        val = val.replace(/\{\{customer_name\}\}/g, 'John Doe');
+        val = val.replace(/\{\{business_name\}\}/g, '{{ business.name }}');
+        bubble.innerText = val;
+        if (counter) counter.innerText = textarea.value.length + ' characters';
+    }
+
+    const ctaInput = document.querySelector('input[name="cta_title"]');
+    const ctaBox = document.getElementById('previewCtaBox');
+    const ctaBtn = document.getElementById('previewCtaButtonText');
+    if (ctaInput && ctaInput.value.trim()) {
+        ctaBox.classList.remove('d-none');
+        ctaBtn.innerText = ctaInput.value.trim();
+    } else {
+        ctaBox.classList.add('d-none');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const textarea = document.getElementById('campaignMessageBody');
+    if (textarea) {
+        textarea.addEventListener('input', updateLivePreview);
+    }
+    const ctaInput = document.querySelector('input[name="cta_title"]');
+    if (ctaInput) {
+        ctaInput.addEventListener('input', updateLivePreview);
+    }
+    updateLivePreview();
+});
+
+function calculateAudiencePreview() {
+    const channel = document.querySelector('input[name="channel_type"]:checked')?.value || 'WHATSAPP';
+    const srcType = document.getElementById('audienceSourceType')?.value || 'CUSTOMERS';
+    const checkedCats = Array.from(document.querySelectorAll('input[name="customer_categories"]:checked')).map(c => c.value);
+    const checkedStages = Array.from(document.querySelectorAll('input[name="lead_stages"]:checked')).map(s => s.value);
+    const tags = document.querySelector('input[name="customer_tags"]')?.value || '';
+
+    fetch('{% url "campaign_api_preview_audience" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('input[name="csrfmiddlewaretoken"]').value,
+        },
+        body: JSON.stringify({
+            channel_type: channel,
+            source_type: srcType,
+            categories: checkedCats,
+            lead_stages: checkedStages,
+            tags: tags,
+        }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        document.getElementById('previewResultsBadge').classList.remove('d-none');
+        document.getElementById('badgeEligible').innerText = data.eligible_count + ' Eligible';
+        document.getElementById('badgeExcluded').innerText = data.excluded_count + ' Excluded';
+        const bd = data.exclusion_breakdown || {};
+        document.getElementById('badgeBreakdown').innerText = `(${bd.NO_DESTINATION || 0} no address, ${bd.SUPPRESSED || 0} opted out, ${bd.DUPLICATE || 0} duplicate)`;
+    })
+    .catch(err => console.error(err));
+}
+
+let lastGeneratedBody = '';
+let lastGeneratedTitle = '';
+let lastGeneratedCta = '';
+
+function callAIGenerator() {
+    const prompt = document.getElementById('aiPromptInput').value.trim();
+    const tone = document.getElementById('aiToneSelect').value;
+    const channel = document.querySelector('input[name="channel_type"]:checked')?.value || 'WHATSAPP';
+    if (!prompt) return alert('Please enter a campaign brief.');
+
+    document.getElementById('aiGeneratingSpinner').classList.remove('d-none');
+    document.getElementById('btnRunAiGenerate').disabled = true;
+
+    fetch('{% url "campaign_api_ai_generate" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('input[name="csrfmiddlewaretoken"]').value,
+        },
+        body: JSON.stringify({ prompt: prompt, tone: tone, channel_type: channel }),
+    })
+    .then(r => r.json())
+    .then(data => {
+        document.getElementById('aiGeneratingSpinner').classList.add('d-none');
+        document.getElementById('btnRunAiGenerate').disabled = false;
+        if (data.success) {
+            lastGeneratedBody = data.body;
+            lastGeneratedTitle = data.title;
+            lastGeneratedCta = data.cta;
+            document.getElementById('aiGeneratedResultBox').classList.remove('d-none');
+            document.getElementById('aiResultBody').innerText = data.body;
+            document.getElementById('btnApplyAiCopy').classList.remove('d-none');
+        } else {
+            alert('AI Generation error: ' + (data.error || 'Unknown error'));
+        }
+    })
+    .catch(err => {
+        document.getElementById('aiGeneratingSpinner').classList.add('d-none');
+        document.getElementById('btnRunAiGenerate').disabled = false;
+        alert('Request failed: ' + err);
+    });
+}
+
+function applyAICopy() {
+    const textarea = document.getElementById('campaignMessageBody');
+    const nameInput = document.querySelector('input[name="name"]');
+    const ctaInput = document.querySelector('input[name="cta_title"]');
+
+    if (textarea && lastGeneratedBody) textarea.value = lastGeneratedBody;
+    if (nameInput && (!nameInput.value || nameInput.value === 'New Campaign') && lastGeneratedTitle) {
+        nameInput.value = lastGeneratedTitle;
+    }
+    if (ctaInput && lastGeneratedCta) ctaInput.value = lastGeneratedCta;
+
+    updateLivePreview();
+    bootstrap.Modal.getInstance(document.getElementById('aiAssistantModal')).hide();
+}
+</script>
+{% endblock %}

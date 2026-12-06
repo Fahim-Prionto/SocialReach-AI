@@ -1,0 +1,16 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Social Media Analytics — {{ business.name }}{% endblock %}
+{% block page_title %}Social Media Analytics{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="social" %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Published / Failed Targets</span><h3 class="fw-bold mt-1">{{ stats.local_metrics.published_targets }} / {{ stats.local_metrics.failed_targets }}</h3><span class="small text-muted">Scheduled: {{ stats.local_metrics.scheduled_targets }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Provider Reach</span><h3 class="fw-bold mt-1">{{ stats.provider_metrics.total_reach|default:"Unavailable" }}</h3><span class="small text-muted">Source: Meta Graph API</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Engagement</span><h3 class="fw-bold mt-1">{{ stats.provider_metrics.total_engagement|default:"Unavailable" }}</h3><span class="small text-muted">Likes: {{ stats.provider_metrics.total_likes|default:"—" }} &bull; Comments: {{ stats.provider_metrics.total_comments|default:"—" }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Video Views</span><h3 class="fw-bold mt-1">{{ stats.provider_metrics.total_video_views|default:"Unavailable" }}</h3><span class="small text-muted">Shares: {{ stats.provider_metrics.total_shares|default:"—" }}</span></div></div>
+    </div>
+    <p class="small text-muted">{{ stats.provider_metrics.definition_note }}</p>
+</div>
+{% endblock %}

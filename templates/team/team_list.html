@@ -1,0 +1,156 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Team Management — {{ business.name }} | SocialReach AI{% endblock %}
+{% block page_title %}Team Management{% endblock %}
+{% block breadcrumb_item %}Team{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid p-0">
+    <!-- Top Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+        <div>
+            <h4 class="fw-bold mb-1 text-dark">Team Members & Access Control</h4>
+            <p class="text-muted small mb-0">Manage roles, permissions, and invitations for collaborators in {{ business.name }}.</p>
+        </div>
+        {% if is_admin %}
+        <a href="{% url 'team_invite' %}" class="btn btn-sm btn-primary shadow-sm d-flex align-items-center gap-2">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Invite Team Member</span>
+        </a>
+        {% endif %}
+    </div>
+
+    <!-- Active Team Members Card -->
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden bg-white mb-4">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-users text-primary me-2"></i>Active Members ({{ memberships|length }})</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small text-uppercase" style="font-size: 0.72rem;">
+                    <tr>
+                        <th class="ps-4">Member</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Joined</th>
+                        {% if is_admin %}<th class="text-end pe-4">Manage</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mem in memberships %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center gap-3">
+                                {% if mem.user.profile_image %}
+                                    <img src="{{ mem.user.profile_image.url }}" alt="{{ mem.user.get_full_name }}" class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
+                                {% else %}
+                                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold" style="width: 38px; height: 38px; font-size: 0.85rem;">
+                                        {{ mem.user.first_name|first|default:mem.user.email|first|upper }}
+                                    </div>
+                                {% endif %}
+                                <div>
+                                    <div class="fw-semibold text-dark">
+                                        {{ mem.user.get_full_name|default:mem.user.email }}
+                                        {% if mem.user_id == business.owner_id %}
+                                            <span class="badge bg-dark ms-1" style="font-size: 0.65rem;">Owner</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="text-muted small" style="font-size: 0.75rem;">{{ mem.user.email }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if is_admin and mem.user_id != business.owner_id and mem.user_id != request.user.id %}
+                            <form action="{% url 'team_role_update' mem.pk %}" method="post" class="d-inline">
+                                {% csrf_token %}
+                                <select name="role" class="form-select form-select-sm d-inline-block w-auto" onchange="this.form.submit()">
+                                    {% for r_code, r_label in roles %}
+                                    <option value="{{ r_code }}" {% if mem.role == r_code %}selected{% endif %}>{{ r_label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                            {% else %}
+                                <span class="badge bg-light text-primary border fw-medium">{{ mem.get_role_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge {% if mem.status == 'ACTIVE' %}bg-success{% else %}bg-secondary{% endif %}">
+                                {{ mem.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="text-muted small" style="font-size: 0.75rem;">
+                            {{ mem.joined_at|date:"M d, Y"|default:"Pending" }}
+                        </td>
+                        {% if is_admin %}
+                        <td class="text-end pe-4">
+                            {% if mem.user_id != business.owner_id and mem.user_id != request.user.id %}
+                            <div class="btn-group btn-group-sm">
+                                <form action="{% url 'team_status_toggle' mem.pk %}" method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-secondary" title="{% if mem.status == 'ACTIVE' %}Suspend member{% else %}Reactivate member{% endif %}">
+                                        <i class="fa-solid {% if mem.status == 'ACTIVE' %}fa-user-slash{% else %}fa-user-check text-success{% endif %}"></i>
+                                    </button>
+                                </form>
+                                <form action="{% url 'team_remove' mem.pk %}" method="post" class="d-inline" onsubmit="return confirm('Are you sure you want to remove this member from the workspace?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger" title="Remove member">
+                                        <i class="fa-solid fa-user-minus"></i>
+                                    </button>
+                                </form>
+                            </div>
+                            {% else %}
+                            <span class="text-muted small">—</span>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Pending Invitations Card -->
+    {% if pending_invitations %}
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden bg-white">
+        <div class="card-header bg-white py-3 border-bottom">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-paper-plane text-warning me-2"></i>Pending Invitations ({{ pending_invitations|length }})</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light text-muted small text-uppercase" style="font-size: 0.72rem;">
+                    <tr>
+                        <th class="ps-4">Invited Email</th>
+                        <th>Role Assigned</th>
+                        <th>Invited By</th>
+                        <th>Expires</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in pending_invitations %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="fw-semibold text-dark">{{ inv.email }}</div>
+                            {% if inv.first_name %}<div class="text-muted small" style="font-size: 0.75rem;">{{ inv.first_name }} {{ inv.last_name }}</div>{% endif %}
+                        </td>
+                        <td><span class="badge bg-light text-dark border">{{ inv.get_role_display }}</span></td>
+                        <td class="text-muted small">{{ inv.invited_by.get_full_name|default:inv.invited_by.email }}</td>
+                        <td class="text-muted small" style="font-size: 0.75rem;">{{ inv.expires_at|timeuntil }} left</td>
+                        <td class="text-end pe-4">
+                            {% if is_admin %}
+                            <form action="{% url 'team_invitation_cancel' inv.pk %}" method="post" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

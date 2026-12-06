@@ -1,0 +1,138 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Super Admin — Automation & Workflow Governance{% endblock %}
+{% block page_title %}Platform Automation Governance & Telemetry{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'superadmin_ai_analytics' %}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-robot me-1"></i>AI Analytics
+    </a>
+    <a href="{% url 'superadmin_knowledge_base' %}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-brain me-1"></i>Knowledge Base
+    </a>
+    <a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-gauge-high me-1"></i>Dashboard
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+
+    <div class="mb-4">
+        <h4 class="fw-bold mb-1"><i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i>Global Automation Engine Telemetry</h4>
+        <p class="text-muted mb-0">Cross-tenant monitoring of visual workflows, background workers, execution queues, and failure diagnostics.</p>
+    </div>
+
+    <!-- Platform Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Total Workflows</span>
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2">
+                        <i class="fa-solid fa-diagram-project fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_workflows }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ active_workflows }} active across tenants</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Total Executions</span>
+                    <div class="rounded-circle bg-success bg-opacity-10 text-success p-2">
+                        <i class="fa-solid fa-bolt fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_executions }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ completed_executions }} completed</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Success Rate</span>
+                    <div class="rounded-circle bg-info bg-opacity-10 text-info p-2">
+                        <i class="fa-solid fa-circle-check fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ success_rate }}%</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ running_executions }} running, {{ waiting_executions }} waiting</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Failed Executions</span>
+                    <div class="rounded-circle bg-danger bg-opacity-10 text-danger p-2">
+                        <i class="fa-solid fa-triangle-exclamation fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ failed_executions }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">System-wide failure log</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Tenants with Automations & Recent Failures -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100 p-4">
+                <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-building text-primary me-2"></i>Top Tenants by Automations</h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Business Name</th>
+                                <th>Status</th>
+                                <th class="text-end">Workflows</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for b in top_businesses %}
+                            <tr>
+                                <td class="fw-bold text-dark">{{ b.name }}</td>
+                                <td>
+                                    <span class="badge bg-success-subtle text-success small">{{ b.status }}</span>
+                                </td>
+                                <td class="text-end fw-semibold">{{ b.workflow_count }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted small py-3">No tenant workflows created yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100 p-4">
+                <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-circle-exclamation text-danger me-2"></i>Recent Execution Failures</h6>
+                {% if recent_failures %}
+                    <div class="vstack gap-2">
+                        {% for f in recent_failures %}
+                        <div class="p-2 rounded bg-light border small">
+                            <div class="d-flex justify-content-between">
+                                <strong class="text-dark">{{ f.workflow.name }} ({{ f.business.name }})</strong>
+                                <span class="text-muted">{{ f.started_at|date:"H:i:s" }}</span>
+                            </div>
+                            <div class="text-danger small mt-1 text-truncate">{{ f.error_summary|default:"Unknown failure" }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted small text-center my-4">No recent execution failures recorded.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

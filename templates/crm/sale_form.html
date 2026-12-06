@@ -1,0 +1,127 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Create Sale Order — SocialReach AI{% endblock %}
+{% block page_title %}New Sale Entry{% endblock %}
+{% block breadcrumb_item %}New Sale{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="post" id="saleForm">
+                {% csrf_token %}
+                <h6 class="fw-bold mb-3 text-primary"><i class="fa-solid fa-file-invoice me-2"></i>Order & Customer Details</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Customer *</label>
+                        <select name="customer_id" class="form-select form-select-sm" required>
+                            <option value="">— Select Customer —</option>
+                            {% for c in customers %}
+                            <option value="{{ c.id }}" {% if preselected_customer_id == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }} ({{ c.phone }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Sale Date *</label>
+                        <input type="date" name="sale_date" class="form-control form-control-sm" value="{% now 'Y-m-d' %}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Salesperson / Assigned Employee</label>
+                        <select name="assigned_to_id" class="form-select form-select-sm">
+                            <option value="">— Current User —</option>
+                            {% for m in employees %}
+                            <option value="{{ m.id }}">{{ m.get_full_name|default:m.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Discount Amount ({{ crm_settings.currency_symbol }})</label>
+                        <input type="number" step="0.01" name="discount_amount" id="discountInput" class="form-control form-control-sm" value="0.00">
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0 text-primary"><i class="fa-solid fa-basket-shopping me-2"></i>Line Items</h6>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="addRowBtn"><i class="fa-solid fa-plus me-1"></i>Add Item Row</button>
+                </div>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm table-bordered align-middle" id="itemsTable">
+                        <thead class="table-light small">
+                            <tr>
+                                <th>Item Name / Description *</th>
+                                <th style="width: 120px;">Qty *</th>
+                                <th style="width: 150px;">Unit Price ({{ crm_settings.currency_symbol }}) *</th>
+                                <th style="width: 150px;">Line Total</th>
+                                <th style="width: 50px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsBody" class="small">
+                            <tr>
+                                <td><input type="text" name="item_name[]" class="form-control form-control-sm" placeholder="Product or service name" required></td>
+                                <td><input type="number" step="1" name="item_qty[]" class="form-control form-control-sm qty-input" value="1" min="1" required></td>
+                                <td><input type="number" step="0.01" name="item_price[]" class="form-control form-control-sm price-input" value="0.00" required></td>
+                                <td><input type="text" class="form-control form-control-sm line-total" value="0.00" readonly></td>
+                                <td class="text-center"><button type="button" class="btn btn-sm btn-light text-danger del-row"><i class="fa-solid fa-trash"></i></button></td>
+                            </tr>
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-bold table-light">
+                                <td colspan="3" class="text-end">Grand Total:</td>
+                                <td colspan="2"><span id="grandTotalText">{{ crm_settings.currency_symbol }} 0.00</span></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <a href="{% url 'crm_sale_list' %}" class="btn btn-light btn-sm">Cancel</a>
+                    <button type="submit" class="btn btn-success btn-sm px-4 shadow-sm"><i class="fa-solid fa-check me-1"></i>Create Sale Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const tableBody = document.getElementById('itemsBody');
+    const addBtn = document.getElementById('addRowBtn');
+
+    function recalc() {
+        let total = 0;
+        tableBody.querySelectorAll('tr').forEach(row => {
+            const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+            const price = parseFloat(row.querySelector('.price-input').value) || 0;
+            const sub = qty * price;
+            row.querySelector('.line-total').value = sub.toFixed(2);
+            total += sub;
+        });
+        const disc = parseFloat(document.getElementById('discountInput').value) || 0;
+        const grand = Math.max(0, total - disc);
+        document.getElementById('grandTotalText').innerText = '{{ crm_settings.currency_symbol }} ' + grand.toFixed(2);
+    }
+
+    addBtn.addEventListener('click', () => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td><input type="text" name="item_name[]" class="form-control form-control-sm" placeholder="Product or service name" required></td>
+            <td><input type="number" step="1" name="item_qty[]" class="form-control form-control-sm qty-input" value="1" min="1" required></td>
+            <td><input type="number" step="0.01" name="item_price[]" class="form-control form-control-sm price-input" value="0.00" required></td>
+            <td><input type="text" class="form-control form-control-sm line-total" value="0.00" readonly></td>
+            <td class="text-center"><button type="button" class="btn btn-sm btn-light text-danger del-row"><i class="fa-solid fa-trash"></i></button></td>
+        `;
+        tableBody.appendChild(row);
+    });
+
+    tableBody.addEventListener('input', recalc);
+    document.getElementById('discountInput').addEventListener('input', recalc);
+    tableBody.addEventListener('click', (e) => {
+        if (e.target.closest('.del-row') && tableBody.children.length > 1) {
+            e.target.closest('tr').remove();
+            recalc();
+        }
+    });
+});
+</script>
+{% endblock %}

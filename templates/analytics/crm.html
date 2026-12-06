@@ -1,0 +1,47 @@
+{% extends "base_dashboard.html" %}
+{% block title %}CRM &amp; Sales Analytics — {{ business.name }}{% endblock %}
+{% block page_title %}CRM &amp; Sales Analytics{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="crm" %}
+    <div class="alert alert-light border small mb-3">
+        Financial definitions: <strong>Booked Sales</strong> reflects confirmed non-cancelled orders; <strong>Collected Cash</strong> is gross payments received; <strong>Net Collected</strong> subtracts refunds/reversals (not accounting profit).
+    </div>
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Leads &amp; Conversion</span><h3 class="fw-bold mt-1">{{ stats.new_leads }}</h3><span class="small text-muted">{{ stats.converted_leads }} converted ({{ stats.conversion_rate }}%)</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Booked Sales</span><h3 class="fw-bold mt-1">{{ stats.booked_sales }}</h3><span class="small text-muted">{{ stats.total_sales_count }} orders &bull; Invoiced: {{ stats.invoiced_amount }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Net Collected Cash</span><h3 class="fw-bold mt-1 text-success">{{ stats.net_collected }}</h3><span class="small text-muted">Gross: {{ stats.collected_cash }} &bull; Reversals: {{ stats.refunds_reversals }}</span></div></div>
+        <div class="col-md-3"><div class="card border-0 shadow-sm p-3"><span class="text-muted small">Outstanding Receivables</span><h3 class="fw-bold mt-1 text-warning">{{ stats.outstanding_receivables }}</h3><span class="small text-muted">Partial-payment orders: {{ stats.partial_payments_count }}</span></div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-2">Sales by Employee</h6>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Employee</th><th>Orders</th><th class="text-end">Booked Total</th></tr></thead>
+                    <tbody>
+                        {% for s in stats.sales_by_employee %}
+                        <tr><td>{{ s.salesperson__email|default:"Unassigned" }}</td><td>{{ s.orders }}</td><td class="text-end fw-semibold">{{ s.total }}</td></tr>
+                        {% empty %}<tr><td colspan="3" class="text-muted text-center">No sales in period.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <h6 class="fw-bold mb-2">Top Products / Line Items</h6>
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Item</th><th>Qty</th><th class="text-end">Revenue</th></tr></thead>
+                    <tbody>
+                        {% for p in stats.product_performance %}
+                        <tr><td>{{ p.name }}</td><td>{{ p.qty }}</td><td class="text-end fw-semibold">{{ p.revenue }}</td></tr>
+                        {% empty %}<tr><td colspan="3" class="text-muted text-center">No line items in period.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

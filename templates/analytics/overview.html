@@ -1,0 +1,75 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Analytics &amp; BI Overview — {{ business.name }}{% endblock %}
+{% block page_title %}Analytics &amp; Business Intelligence{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="overview" %}
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Customers</span>
+                <h3 class="fw-bold mt-2 mb-0">{{ overview.total_customers }}</h3>
+                <span class="small text-muted">+{{ overview.new_customers }} in period
+                    {% if overview.new_customers_delta is not None %}({{ overview.new_customers_delta }}% vs prev){% endif %}
+                </span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Conversations</span>
+                <h3 class="fw-bold mt-2 mb-0">{{ overview.period_conversations }}</h3>
+                <span class="small text-muted">{{ overview.active_conversations }} active &bull; {{ overview.total_messages }} messages</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Avg First Response</span>
+                <h3 class="fw-bold mt-2 mb-0">
+                    {% if overview.avg_first_response_minutes is not None %}{{ overview.avg_first_response_minutes }}m{% else %}—{% endif %}
+                </h3>
+                <span class="small text-muted">AI-handled: {{ overview.ai_handled_conversations }} &bull; Human: {{ overview.human_handled_conversations }}</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Booked Sales</span>
+                <h3 class="fw-bold mt-2 mb-0 text-success">{{ overview.booked_sales }}</h3>
+                <span class="small text-muted">{{ overview.total_sales_count }} orders &bull; Net Collected: {{ overview.net_collected_revenue }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Leads</span>
+                <h4 class="fw-bold mt-2 mb-0">{{ overview.leads_generated }}</h4>
+                <span class="small text-muted">{{ overview.leads_converted }} converted</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Outstanding Receivables</span>
+                <h4 class="fw-bold mt-2 mb-0 text-warning">{{ overview.outstanding_payments }}</h4>
+                <span class="small text-muted">Unpaid balance on active sales</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Campaign Delivery</span>
+                <h4 class="fw-bold mt-2 mb-0">{{ overview.campaign_delivered }} / {{ overview.campaign_accepted }}</h4>
+                <span class="small text-muted">Delivered vs API-accepted</span>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-3 h-100">
+                <span class="text-muted small text-uppercase fw-semibold">Published Social Posts</span>
+                <h4 class="fw-bold mt-2 mb-0 text-primary">{{ overview.published_social_posts }}</h4>
+                <span class="small text-muted">Content Studio targets published</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

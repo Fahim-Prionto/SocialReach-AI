@@ -1,0 +1,87 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Analytics: {{ campaign.name }} — SocialReach AI{% endblock %}
+{% block page_title %}Campaign Analytics{% endblock %}
+{% block breadcrumb_item %}<a href="{% url 'campaign_dashboard' %}" class="text-decoration-none">Campaigns</a> / <a href="{% url 'campaign_detail' campaign.pk %}" class="text-decoration-none">#{{ campaign.id }}</a> / Analytics{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'campaign_detail' campaign.pk %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i> Back to Campaign
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<!-- Campaign Header -->
+<div class="card border-0 shadow-sm rounded-3 p-3 bg-white mb-4">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold text-dark mb-1">{{ campaign.name }}</h4>
+            <span class="text-muted small">
+                Broadcasted via <strong>{{ campaign.get_channel_type_display }}</strong> &bull;
+                Executed on {{ campaign.started_at|date:"M d, Y h:i A"|default:"Pending" }}
+            </span>
+        </div>
+        <div>
+            <span class="badge bg-success-subtle text-success fs-6 border border-success-subtle px-3 py-2">
+                <i class="fa-solid fa-check-double me-1"></i> {{ campaign.delivery_rate }}% Delivery Rate
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Funnel Breakdown Card -->
+<div class="card border-0 shadow-sm rounded-3 p-4 bg-white mb-4">
+    <h5 class="fw-bold text-dark mb-1"><i class="fa-solid fa-filter text-primary me-2"></i>Full Delivery & Conversion Funnel</h5>
+    <p class="text-muted small mb-4">Visual progression from audience compilation down to read receipts, replies, and conversions.</p>
+
+    <div class="row g-3">
+        {% for step in funnel.steps %}
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-semibold text-dark small">{{ step.name }}</span>
+                <span class="fw-bold text-dark">{{ step.count }} <small class="text-muted fw-normal">({{ step.percent }}%)</small></span>
+            </div>
+            <div class="progress" style="height: 12px;">
+                <div class="progress-bar {% if forloop.counter == 1 %}bg-secondary{% elif forloop.counter == 2 %}bg-info{% elif forloop.counter == 3 %}bg-primary{% elif forloop.counter == 4 %}bg-success{% elif forloop.counter == 5 %}bg-purple{% elif forloop.counter == 6 %}bg-teal{% else %}bg-warning{% endif %}"
+                     role="progressbar" style="width: {{ step.percent }}%;"></div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Conversion & ROI Metric Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="p-3 bg-white rounded-3 shadow-sm border text-center">
+            <span class="text-muted small text-uppercase fw-semibold d-block">Open / Read Rate</span>
+            <h3 class="fw-bold text-info mt-2 mb-0">{{ campaign.read_rate }}%</h3>
+            <span class="text-muted small">{{ campaign.read_count }} of {{ campaign.delivered_count }} delivered</span>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="p-3 bg-white rounded-3 shadow-sm border text-center">
+            <span class="text-muted small text-uppercase fw-semibold d-block">Customer Reply Rate</span>
+            <h3 class="fw-bold text-primary mt-2 mb-0">{{ campaign.reply_rate }}%</h3>
+            <span class="text-muted small">{{ campaign.replied_count }} incoming responses</span>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="p-3 bg-white rounded-3 shadow-sm border text-center">
+            <span class="text-muted small text-uppercase fw-semibold d-block">Opt-Out Rate</span>
+            <h3 class="fw-bold text-danger mt-2 mb-0">{{ campaign.opted_out_count }}</h3>
+            <span class="text-muted small">Recipients opted out</span>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="p-3 bg-white rounded-3 shadow-sm border text-center">
+            <span class="text-muted small text-uppercase fw-semibold d-block">Attributed Revenue</span>
+            <h3 class="fw-bold text-success mt-2 mb-0">${{ campaign.total_revenue }}</h3>
+            <span class="text-muted small">{{ campaign.conversion_count }} sales recorded</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

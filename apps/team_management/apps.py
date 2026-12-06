@@ -2,4 +2,4 @@ from django.apps import AppConfig
 
 
 class TeamManagementConfig(AppConfig):
-    name = 'team_management'
+    name = 'apps.team_management'

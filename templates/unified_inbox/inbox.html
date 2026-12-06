@@ -1,0 +1,922 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Unified Inbox — SocialReach AI{% endblock %}
+{% block page_title %}Unified Inbox{% endblock %}
+{% block breadcrumb_item %}Unified Inbox{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .inbox-wrapper {
+    display: flex;
+    height: calc(100vh - 140px);
+    min-height: 540px;
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    background: #fff;
+  }
+
+  /* Column 1 — Conversation Sidebar */
+  .inbox-sidebar {
+    width: 280px;
+    min-width: 255px;
+    border-right: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    background: #f8fafc;
+  }
+
+  .inbox-search-box {
+    background: #f1f5f9;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    transition: border-color .2s, background .2s, box-shadow .2s;
+  }
+  .inbox-search-box:focus-within {
+    background: #fff;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  }
+  .inbox-search-box input {
+    background: transparent;
+    border: none;
+    box-shadow: none !important;
+    font-size: .84rem;
+  }
+
+  .inbox-pill-group {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 10px;
+  }
+  .inbox-pill-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: .74rem;
+    font-weight: 600;
+    padding: 5px 4px;
+    border-radius: 8px;
+    transition: all .18s ease;
+    white-space: nowrap;
+  }
+  .inbox-pill-btn:hover { color: #0f172a; }
+  .inbox-pill-btn.active {
+    background: #fff;
+    color: #4f46e5;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Conversation List */
+  .conv-item {
+    display: block;
+    padding: 12px 14px;
+    border-bottom: 1px solid #eef2f7;
+    cursor: pointer;
+    transition: background .16s ease, transform .12s ease;
+    text-decoration: none;
+    color: inherit;
+    border-left: 3px solid transparent;
+  }
+  .conv-item:hover {
+    background: #ffffff;
+  }
+  .conv-item.active {
+    background: linear-gradient(90deg, rgba(99, 102, 241, 0.08), #ffffff);
+    border-left-color: #4f46e5;
+  }
+  .conv-item .conv-name { font-weight: 600; font-size: .86rem; color: #0f172a; }
+  .conv-item .conv-preview { font-size: .78rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv-item .conv-time { font-size: .71rem; color: #94a3b8; }
+
+  /* Column 2 — Message Thread */
+  .inbox-thread {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-right: 1px solid #e2e8f0;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  }
+
+  .messages-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+    background-image: radial-gradient(rgba(99, 102, 241, 0.04) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .msg-bubble { max-width: 70%; margin-bottom: 14px; animation: msgPop .18s ease-out; }
+  @keyframes msgPop {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg-bubble.inbound { margin-right: auto; }
+  .msg-bubble.outbound { margin-left: auto; }
+  .msg-text {
+    padding: 10px 15px;
+    border-radius: 14px;
+    font-size: .875rem;
+    line-height: 1.45;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  }
+  .msg-bubble.inbound .msg-text {
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-top-left-radius: 4px;
+  }
+  .msg-bubble.outbound .msg-text {
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #fff;
+    border-top-right-radius: 4px;
+  }
+  .msg-bubble.note .msg-text {
+    background: #fef9c3;
+    color: #713f12;
+    border: 1px solid #fde047;
+  }
+  .msg-meta { font-size: .71rem; color: #94a3b8; margin-top: 4px; }
+  .msg-bubble.outbound .msg-meta { text-align: right; }
+
+  .status-sent::after { content: '✓'; }
+  .status-delivered::after { content: '✓✓'; }
+  .status-read::after { content: '✓✓'; color: #06b6d4; }
+  .status-failed::after { content: '✗'; color: #ef4444; }
+
+  /* Composer */
+  .composer { border-top: 1px solid #e2e8f0; padding: 1rem 1.25rem; background: #fff; }
+  .composer textarea { resize: none; border-radius: 12px; border-color: #e2e8f0; font-size: .88rem; }
+  .composer textarea:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12); }
+
+  /* Column 3 — Contact & AI Info */
+  .inbox-contact {
+    width: 265px;
+    min-width: 245px;
+    display: flex;
+    flex-direction: column;
+    background: #f8fafc;
+  }
+
+  /* Empty States */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #94a3b8;
+    text-align: center;
+  }
+  .empty-icon-circle {
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, rgba(79,70,229,0.12), rgba(124,58,237,0.1));
+    color: #4f46e5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.7rem;
+    margin-bottom: 1rem;
+  }
+  .spinner-xs { width: 1rem; height: 1rem; }
+
+  @media (max-width: 991px) {
+    .inbox-contact { display: none; }
+  }
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="inbox-wrapper">
+
+  <!-- ══ COLUMN 1: Sidebar ══════════════════════════════════════════ -->
+  <div class="inbox-sidebar">
+    <div class="p-3 border-bottom bg-white">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Conversations</span>
+        <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary" id="convCountBadge">0</span>
+      </div>
+      <div class="input-group input-group-sm inbox-search-box px-2 mb-2">
+        <span class="input-group-text bg-transparent border-0 text-muted pe-1"><i class="fa-solid fa-magnifying-glass"></i></span>
+        <input type="text" id="searchInput" class="form-control ps-1" placeholder="Search contacts or phone…">
+      </div>
+      <div class="inbox-pill-group mb-2">
+        <button type="button" class="inbox-pill-btn status-filter-btn active" data-status="">All</button>
+        <button type="button" class="inbox-pill-btn status-filter-btn" data-status="OPEN">Open</button>
+        <button type="button" class="inbox-pill-btn status-filter-btn" data-status="PENDING">Pending</button>
+        <button type="button" class="inbox-pill-btn status-filter-btn" data-status="RESOLVED">Resolved</button>
+      </div>
+      <div class="inbox-pill-group">
+        <button type="button" class="inbox-pill-btn channel-filter-btn active" data-channel="" title="All Channels">All</button>
+        <button type="button" class="inbox-pill-btn channel-filter-btn" data-channel="WHATSAPP" title="WhatsApp">
+          <i class="fa-brands fa-whatsapp text-success me-1"></i>WA
+        </button>
+        <button type="button" class="inbox-pill-btn channel-filter-btn" data-channel="FACEBOOK" title="Facebook Messenger">
+          <i class="fa-brands fa-facebook-messenger text-primary me-1"></i>FB
+        </button>
+        <button type="button" class="inbox-pill-btn channel-filter-btn" data-channel="INSTAGRAM" title="Instagram">
+          <i class="fa-brands fa-instagram text-danger me-1"></i>IG
+        </button>
+      </div>
+    </div>
+
+    <!-- Conversation list -->
+    <div id="convList" class="flex-grow-1 overflow-y-auto">
+      <div class="p-4 text-center text-muted">
+        <div class="spinner-border spinner-xs text-primary" role="status"></div>
+        <div class="small mt-2">Loading conversations…</div>
+      </div>
+    </div>
+
+    <!-- Footer: connections status -->
+    <div class="p-2 px-3 border-top bg-white">
+      {% if connections %}
+        <div class="d-flex flex-wrap gap-2 py-1">
+        {% for conn in connections %}
+          <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-1 fw-normal">
+            <span class="rounded-circle {% if conn.status == 'CONNECTED' %}bg-success{% else %}bg-secondary{% endif %}"
+                  style="width:7px;height:7px;display:inline-block;"></span>
+            <span class="text-truncate" style="max-width:110px;">{{ conn.display_name }}</span>
+          </span>
+        {% endfor %}
+        </div>
+      {% else %}
+        <div class="small text-center py-1">
+          <a href="{% url 'business_integrations' %}" class="btn btn-xs btn-outline-primary w-100 rounded-3">
+            <i class="fa-solid fa-plug me-1"></i>Connect a Channel
+          </a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ══ COLUMN 2: Message Thread ══════════════════════════════════ -->
+  <div class="inbox-thread">
+
+    <!-- Thread header -->
+    <div id="threadHeader" class="d-flex align-items-center justify-content-between gap-3 px-4 py-3 border-bottom bg-white">
+      <div id="threadHeaderContent" class="empty-state" style="flex:1;flex-direction:row;justify-content:flex-start;">
+        <span class="text-muted small"><i class="fa-regular fa-comments me-2 text-primary"></i>Select a conversation from the left to begin</span>
+      </div>
+      <div id="threadActions" class="d-flex align-items-center gap-2" style="display:none!important;">
+        <span id="aiControlBadge" class="badge"></span>
+        <button id="aiHandoverActionBtn" type="button" class="btn btn-xs"></button>
+        <select id="statusSelect" class="form-select form-select-sm w-auto">
+          <option value="OPEN">Open</option>
+          <option value="PENDING">Pending</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="CLOSED">Closed</option>
+        </select>
+        <select id="prioritySelect" class="form-select form-select-sm w-auto">
+          <option value="LOW">Low</option>
+          <option value="NORMAL">Normal</option>
+          <option value="HIGH">High</option>
+          <option value="URGENT">Urgent</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Messages scroll area -->
+    <div class="messages-scroll" id="messagesScroll">
+      <div class="empty-state h-100 px-4">
+        <div class="empty-icon-circle"><i class="fa-solid fa-comments"></i></div>
+        <h6 class="fw-bold text-dark mb-1">Unified Omnichannel Workspace</h6>
+        <p class="small text-muted mb-3" style="max-width:340px;">
+          Pick a conversation on the left to view live WhatsApp, Messenger, and Instagram threads with AI-assisted replies and CRM actions.
+        </p>
+        <a href="{% url 'business_integrations' %}" class="btn btn-sm btn-outline-primary rounded-3">
+          <i class="fa-solid fa-plug me-1"></i>Manage Connected Channels
+        </a>
+      </div>
+    </div>
+
+    <!-- AI Suggestion Box -->
+    <div id="aiSuggestionBox" class="p-3 border-top" style="display:none; background: linear-gradient(90deg, #eef2ff, #f5f3ff); border-color: #c7d2fe !important;">
+      <div class="d-flex align-items-center justify-content-between mb-1">
+        <span class="small fw-bold text-primary"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI Suggested Reply</span>
+        <div class="d-flex gap-1 align-items-center">
+          <span id="aiConfidenceBadge" class="badge bg-primary-subtle text-primary border border-primary-subtle small me-1"></span>
+          <button id="regenerateSuggestionBtn" class="btn btn-xs btn-outline-primary" title="Regenerate suggestion"><i class="fa-solid fa-rotate me-1"></i>Regenerate</button>
+          <button id="dismissSuggestionBtn" class="btn btn-xs btn-outline-secondary" title="Dismiss"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+      <div id="aiSuggestionText" class="small p-2 bg-white rounded-3 border mb-2 text-dark" style="white-space: pre-wrap; font-style: italic;"></div>
+      <div class="d-flex gap-2">
+        <button id="insertSuggestionBtn" class="btn btn-xs btn-outline-primary"><i class="fa-solid fa-arrow-turn-down me-1"></i>Insert into Composer</button>
+        <button id="sendSuggestionBtn" class="btn btn-xs btn-primary"><i class="fa-solid fa-paper-plane me-1"></i>Send Suggested Reply</button>
+      </div>
+    </div>
+
+    <!-- Composer -->
+    <div class="composer" id="composer" style="display:none;">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" id="noteToggle">
+          <label class="form-check-label small text-muted" for="noteToggle">Internal note</label>
+        </div>
+        <button id="requestSuggestionBtn" type="button" class="btn btn-xs btn-outline-primary ms-1">
+          <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Get AI Suggestion
+        </button>
+        <div class="ms-auto small text-muted" id="windowWarning" style="display:none;">
+          <i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>
+          No recent inbound message — reply window may be closed
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <textarea id="msgInput" class="form-control" rows="2"
+                  placeholder="Type a message… (Enter to send, Shift+Enter for new line)"></textarea>
+        <button id="sendBtn" class="btn btn-primary px-3 align-self-end rounded-3" style="height:42px;">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ COLUMN 3: Contact Info ═════════════════════════════════════ -->
+  <div class="inbox-contact">
+    <div class="p-3 border-bottom bg-white fw-semibold small text-uppercase text-muted" style="letter-spacing:.05em;">
+      <i class="fa-regular fa-address-card me-1 text-primary"></i>Contact &amp; AI Info
+    </div>
+    <div id="contactPanel" class="flex-grow-1 overflow-y-auto">
+      <div class="empty-state h-100 p-4">
+        <div class="empty-icon-circle" style="width:54px;height:54px;font-size:1.3rem;">
+          <i class="fa-solid fa-user"></i>
+        </div>
+        <div class="fw-semibold text-dark small mb-1">No Contact Selected</div>
+        <p class="small text-muted mb-0">Customer profile, CRM quick actions, and AI sentiment insights appear here.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block dashboard_js %}
+<script>
+const API = {
+  conversations: '/business/inbox/api/conversations/',
+  messages: (id) => `/business/inbox/api/conversations/${id}/messages/`,
+  send:     (id) => `/business/inbox/api/conversations/${id}/send/`,
+  status:   (id) => `/business/inbox/api/conversations/${id}/status/`,
+  priority: (id) => `/business/inbox/api/conversations/${id}/priority/`,
+  aiState:  (id) => `/business/inbox/api/conversations/${id}/ai/`,
+  aiSuggest:(id) => `/business/inbox/api/conversations/${id}/ai/suggest/`,
+  aiSummarize:(id) => `/business/inbox/api/conversations/${id}/ai/summarize/`,
+  aiHandover:(id) => `/business/inbox/api/conversations/${id}/ai/handover/`,
+};
+
+const csrfToken = document.cookie.split(';').map(c => c.trim())
+  .find(c => c.startsWith('csrftoken='))?.split('=')[1] || '';
+
+let activeConvId = null;
+let currentConvData = null;
+let pollTimer    = null;
+let msgPollTimer = null;
+let filters      = { status: '', channel: '', search: '' };
+
+function timeAgo(iso) {
+  const diff = (Date.now() - new Date(iso)) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+function channelIcon(type) {
+  const map = {
+    WHATSAPP: 'fa-brands fa-whatsapp text-success',
+    FACEBOOK: 'fa-brands fa-facebook-messenger text-primary',
+    INSTAGRAM: 'fa-brands fa-instagram text-danger',
+    WEB_CHAT: 'fa-solid fa-globe text-info'
+  };
+  return map[type] || 'fa-regular fa-comment';
+}
+
+async function apiGet(url) {
+  const r = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+async function apiPost(url, data) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': csrfToken,
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify(data),
+  });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({ detail: 'Unknown error' }));
+    throw new Error(err.detail || `HTTP ${r.status}`);
+  }
+  return r.json();
+}
+
+function renderConvList(conversations) {
+  const el = document.getElementById('convList');
+  const countBadge = document.getElementById('convCountBadge');
+  if (countBadge) countBadge.textContent = conversations.length;
+
+  if (!conversations.length) {
+    el.innerHTML = `<div class="p-4 text-center text-muted small">
+      <div class="empty-icon-circle mx-auto" style="width:48px;height:48px;font-size:1.15rem;">
+        <i class="fa-solid fa-inbox"></i>
+      </div>
+      <div class="fw-semibold text-dark mb-1">No conversations yet</div>
+      <div>Inbound WhatsApp, Messenger &amp; Instagram messages will appear here automatically.</div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = conversations.map(c => {
+    let sentimentBadge = '';
+    if (c.detected_sentiment === 'URGENT') {
+      sentimentBadge = '<span class="badge bg-danger text-white small">Urgent</span>';
+    } else if (c.detected_sentiment === 'NEGATIVE') {
+      sentimentBadge = '<span class="badge bg-warning text-dark small">Frustrated</span>';
+    }
+    let aiModeBadge = '';
+    if (c.ai_mode === 'HANDOVER_REQUESTED') {
+      aiModeBadge = '<span class="badge bg-danger-subtle text-danger border border-danger-subtle small"><i class="fa-solid fa-triangle-exclamation me-1"></i>Handover</span>';
+    }
+
+    return `
+    <a class="conv-item ${c.id === activeConvId ? 'active' : ''}"
+       data-id="${c.id}" href="#" onclick="openConversation(${c.id}); return false;">
+      <div class="d-flex justify-content-between align-items-start mb-1">
+        <span class="conv-name text-truncate me-2">
+          <i class="${channelIcon(c.channel_type)} me-1"></i>${escHtml(c.contact_name)}
+        </span>
+        <span class="conv-time flex-shrink-0">${timeAgo(c.last_message_at || c.created_at)}</span>
+      </div>
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="conv-preview">${escHtml(c.last_message_preview || '—')}</span>
+        ${c.unread_count ? `<span class="badge bg-primary rounded-pill ms-1">${c.unread_count}</span>` : ''}
+      </div>
+      <div class="mt-1 d-flex align-items-center flex-wrap gap-1">
+        <span class="badge bg-secondary-subtle text-secondary small">${c.status}</span>
+        ${c.priority !== 'NORMAL' ? `<span class="badge bg-warning-subtle text-warning small">${c.priority}</span>` : ''}
+        ${sentimentBadge}
+        ${aiModeBadge}
+      </div>
+    </a>`;
+  }).join('');
+}
+
+async function loadConversations() {
+  const params = new URLSearchParams();
+  if (filters.status)  params.set('status', filters.status);
+  if (filters.channel) params.set('channel', filters.channel);
+  if (filters.search)  params.set('search', filters.search);
+
+  try {
+    const data = await apiGet(`${API.conversations}?${params}`);
+    renderConvList(data);
+  } catch (e) {
+    console.error('Failed to load conversations', e);
+  }
+}
+
+async function openConversation(id) {
+  activeConvId = id;
+  document.getElementById('composer').style.display = '';
+  document.getElementById('threadActions').style.display = '';
+
+  document.querySelectorAll('.conv-item').forEach(el => {
+    el.classList.toggle('active', parseInt(el.dataset.id) === id);
+  });
+
+  await loadMessages(id);
+  startMsgPolling(id);
+}
+
+async function loadMessages(id) {
+  const scroll = document.getElementById('messagesScroll');
+  const wasAtBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 50;
+
+  try {
+    const msgs = await apiGet(API.messages(id));
+    renderMessages(msgs);
+
+    if (msgs.length && wasAtBottom) {
+      scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    const convData = await apiGet(`${API.conversations}${id}/`);
+    currentConvData = convData;
+    renderContactPanel(convData);
+    renderThreadHeader(convData);
+
+    if (convData.last_suggestion) {
+      showSuggestion(convData.last_suggestion);
+    } else {
+      hideSuggestion();
+    }
+  } catch(e) {
+    console.error('Failed to load messages', e);
+  }
+}
+
+function renderMessages(msgs) {
+  const scroll = document.getElementById('messagesScroll');
+  if (!msgs.length) {
+    scroll.innerHTML = `<div class="empty-state h-100">
+      <div class="empty-icon-circle"><i class="fa-regular fa-comment-dots"></i></div>
+      <p class="mb-0 small">No messages yet. Send the first one!</p>
+    </div>`;
+    return;
+  }
+
+  scroll.innerHTML = msgs.map(m => {
+    const dir = m.direction === 'OUTBOUND' ? 'outbound' : 'inbound';
+    const noteClass = m.is_internal_note ? ' note' : '';
+    const statusClass = m.direction === 'OUTBOUND' ? ` status-${m.delivery_status.toLowerCase()}` : '';
+    const time = m.sent_at || m.created_at;
+    const isAi = m.sender_type === 'SYSTEM' && dir === 'outbound';
+    return `
+      <div class="msg-bubble ${dir}${noteClass}">
+        ${m.is_internal_note ? '<div class="small text-muted mb-1"><i class="fa-solid fa-lock me-1"></i>Internal note</div>' : ''}
+        <div class="msg-text">${escHtml(m.text_content || `[${m.message_type}]`)}</div>
+        <div class="msg-meta">
+          ${isAi ? '<i class="fa-solid fa-robot text-primary me-1"></i>AI Assistant' : escHtml(m.sender_name)} · ${timeAgo(time)}
+          <span class="${statusClass}" title="${m.delivery_status}"></span>
+        </div>
+      </div>`;
+  }).join('');
+
+  scroll.scrollTop = scroll.scrollHeight;
+}
+
+function renderThreadHeader(conv) {
+  const el = document.getElementById('threadHeaderContent');
+  el.style.flexDirection = '';
+  el.classList.remove('empty-state');
+  el.innerHTML = `
+    <div class="d-flex align-items-center gap-2">
+      <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+           style="width:38px;height:38px;font-size:.92rem;background:linear-gradient(135deg,#4f46e5,#7c3aed);">
+        ${escHtml((conv.contact_name || 'U').charAt(0).toUpperCase())}
+      </div>
+      <div>
+        <div class="fw-semibold text-dark">${escHtml(conv.contact_name)}</div>
+        <div class="small text-muted">
+          <i class="${channelIcon(conv.channel_type)} me-1"></i>${conv.contact_phone || ''}
+        </div>
+      </div>
+    </div>`;
+
+  const badgeEl = document.getElementById('aiControlBadge');
+  const actionBtn = document.getElementById('aiHandoverActionBtn');
+
+  if (conv.ai_mode === 'HANDOVER_REQUESTED') {
+    badgeEl.className = 'badge bg-danger text-white px-2 py-1';
+    badgeEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation me-1"></i>Handover Needed';
+    actionBtn.className = 'btn btn-xs btn-danger';
+    actionBtn.innerHTML = '<i class="fa-solid fa-user-check me-1"></i>Take Over';
+    actionBtn.onclick = () => toggleHandover('TAKE_CONTROL');
+    actionBtn.style.display = '';
+  } else if (conv.ai_mode === 'HUMAN_ACTIVE') {
+    badgeEl.className = 'badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1';
+    badgeEl.innerHTML = '<i class="fa-solid fa-user me-1"></i>Human Mode';
+    actionBtn.className = 'btn btn-xs btn-outline-primary';
+    actionBtn.innerHTML = '<i class="fa-solid fa-robot me-1"></i>Resume AI';
+    actionBtn.onclick = () => toggleHandover('RETURN_TO_AI');
+    actionBtn.style.display = '';
+  } else {
+    badgeEl.className = 'badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1';
+    badgeEl.innerHTML = '<i class="fa-solid fa-robot me-1"></i>AI Active';
+    actionBtn.className = 'btn btn-xs btn-outline-secondary';
+    actionBtn.innerHTML = '<i class="fa-solid fa-user me-1"></i>Take Control';
+    actionBtn.onclick = () => toggleHandover('TAKE_CONTROL');
+    actionBtn.style.display = '';
+  }
+
+  const ss = document.getElementById('statusSelect');
+  const ps = document.getElementById('prioritySelect');
+  if (ss) ss.value = conv.status;
+  if (ps) ps.value = conv.priority;
+}
+
+function renderContactPanel(conv) {
+  let sentimentHtml = '<span class="text-muted">—</span>';
+  if (conv.detected_sentiment === 'POSITIVE') {
+    sentimentHtml = '<span class="badge bg-success-subtle text-success">Positive</span>';
+  } else if (conv.detected_sentiment === 'NEUTRAL') {
+    sentimentHtml = '<span class="badge bg-secondary-subtle text-secondary">Neutral</span>';
+  } else if (conv.detected_sentiment === 'NEGATIVE') {
+    sentimentHtml = '<span class="badge bg-warning-subtle text-warning">Negative</span>';
+  } else if (conv.detected_sentiment === 'URGENT') {
+    sentimentHtml = '<span class="badge bg-danger text-white">Urgent</span>';
+  }
+
+  const intentLabel = conv.detected_intent ? conv.detected_intent.replace(/_/g, ' ') : '—';
+  const langLabel = conv.detected_language ? conv.detected_language.toUpperCase() : '—';
+
+  let summaryHtml = '<div class="text-muted small">No summary generated yet. Click generate above.</div>';
+  if (conv.conversation_summary) {
+    summaryHtml = `<div class="small text-dark p-2 bg-white rounded border" style="white-space: pre-wrap; font-size:.8rem;">${escHtml(conv.conversation_summary)}</div>`;
+  }
+
+  document.getElementById('contactPanel').innerHTML = `
+    <div class="text-center p-3 border-bottom bg-white">
+      <div class="rounded-circle d-inline-flex align-items-center justify-content-center text-white fw-bold mb-2"
+           style="width:56px;height:56px;font-size:1.3rem;background:linear-gradient(135deg,#4f46e5,#7c3aed);">
+        ${escHtml((conv.contact_name || 'U').charAt(0).toUpperCase())}
+      </div>
+      <div class="fw-bold text-dark">${escHtml(conv.contact_name)}</div>
+      <div class="text-muted small">${escHtml(conv.contact_phone || '')}</div>
+    </div>
+    <div class="p-3 small border-bottom">
+      <div class="mb-2 d-flex justify-content-between">
+        <span class="text-muted">Channel:</span>
+        <span class="fw-semibold"><i class="${channelIcon(conv.channel_type)} me-1"></i>${conv.channel_type}</span>
+      </div>
+      <div class="mb-2 d-flex justify-content-between">
+        <span class="text-muted">Connected via:</span>
+        <span class="fw-semibold text-truncate" style="max-width:140px;">${escHtml(conv.channel_name || '—')}</span>
+      </div>
+      <div class="mb-2 d-flex justify-content-between">
+        <span class="text-muted">Status:</span>
+        <span class="badge bg-secondary-subtle text-secondary">${conv.status}</span>
+      </div>
+      <div class="mb-2 d-flex justify-content-between">
+        <span class="text-muted">Priority:</span>
+        <span class="badge bg-warning-subtle text-warning">${conv.priority}</span>
+      </div>
+      <div class="d-flex justify-content-between">
+        <span class="text-muted">Assigned to:</span>
+        <span>${escHtml(conv.assigned_to_name || 'Unassigned')}</span>
+      </div>
+    </div>
+
+    <div class="p-3 border-bottom bg-white">
+      <div class="fw-bold small text-uppercase text-muted mb-2">
+        <i class="fa-solid fa-filter me-1 text-primary"></i>CRM Actions
+      </div>
+      <a href="/business/crm/leads/add/?name=${encodeURIComponent(conv.contact_name || '')}&phone=${encodeURIComponent(conv.contact_phone || '')}&contact_id=${conv.contact_id || ''}&conversation_id=${conv.id}"
+         class="btn btn-sm btn-primary w-100 shadow-sm mb-2">
+        <i class="fa-solid fa-user-plus me-1"></i>Create CRM Lead
+      </a>
+      <a href="/business/crm/customers/add/?name=${encodeURIComponent(conv.contact_name || '')}&phone=${encodeURIComponent(conv.contact_phone || '')}"
+         class="btn btn-sm btn-outline-secondary w-100">
+        <i class="fa-solid fa-building me-1"></i>Create Customer Profile
+      </a>
+    </div>
+
+    <div class="p-3 border-bottom">
+      <div class="fw-bold small text-uppercase text-muted mb-2 d-flex align-items-center justify-content-between">
+        <span><i class="fa-solid fa-microchip me-1 text-primary"></i>AI Intelligence</span>
+        <span class="badge bg-white text-primary border">${conv.ai_mode || 'AI_ACTIVE'}</span>
+      </div>
+      <div class="mb-2 d-flex justify-content-between align-items-center">
+        <span class="text-muted small">Sentiment:</span>${sentimentHtml}
+      </div>
+      <div class="mb-2 d-flex justify-content-between align-items-center">
+        <span class="text-muted small">Intent:</span>
+        <span class="badge bg-secondary-subtle text-secondary text-truncate" style="max-width:140px;">${intentLabel}</span>
+      </div>
+      <div class="mb-2 d-flex justify-content-between align-items-center">
+        <span class="text-muted small">Language:</span>
+        <span class="badge bg-info-subtle text-info">${langLabel}</span>
+      </div>
+      ${conv.handover_reason ? `
+      <div class="mb-2 p-2 bg-danger-subtle text-danger rounded small">
+        <i class="fa-solid fa-circle-info me-1"></i><strong>Handover:</strong> ${escHtml(conv.handover_reason)}
+      </div>` : ''}
+    </div>
+
+    <div class="p-3">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <span class="fw-bold small text-uppercase text-muted"><i class="fa-solid fa-align-left me-1 text-primary"></i>Summary</span>
+        <button id="refreshSummaryBtn" class="btn btn-xs btn-outline-primary py-0 px-2" onclick="generateSummary()">
+          <i class="fa-solid fa-rotate me-1"></i>${conv.conversation_summary ? 'Update' : 'Generate'}
+        </button>
+      </div>
+      <div id="aiSummaryBox">${summaryHtml}</div>
+    </div>`;
+}
+
+function showSuggestion(text, confidence = null) {
+  const box = document.getElementById('aiSuggestionBox');
+  const textEl = document.getElementById('aiSuggestionText');
+  const confBadge = document.getElementById('aiConfidenceBadge');
+  if (!box || !textEl) return;
+
+  textEl.innerText = text;
+  if (confidence !== null && confidence !== undefined) {
+    confBadge.innerText = `${Math.round(confidence * 100)}% match`;
+    confBadge.style.display = '';
+  } else {
+    confBadge.style.display = 'none';
+  }
+  box.style.display = 'block';
+}
+
+function hideSuggestion() {
+  const box = document.getElementById('aiSuggestionBox');
+  if (box) box.style.display = 'none';
+}
+
+function insertSuggestion() {
+  const textEl = document.getElementById('aiSuggestionText');
+  const input = document.getElementById('msgInput');
+  if (textEl && input) {
+    input.value = textEl.innerText;
+    input.focus();
+  }
+}
+
+async function sendSuggestedReply() {
+  const textEl = document.getElementById('aiSuggestionText');
+  if (!textEl || !textEl.innerText.trim() || !activeConvId) return;
+
+  const btn = document.getElementById('sendSuggestionBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-xs"></span>';
+
+  try {
+    await apiPost(API.send(activeConvId), { text: textEl.innerText.trim(), is_internal_note: false });
+    hideSuggestion();
+    await loadMessages(activeConvId);
+    await loadConversations();
+  } catch(e) {
+    alert(`Failed to send suggestion: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-paper-plane me-1"></i>Send Suggested Reply';
+  }
+}
+
+async function requestSuggestion() {
+  if (!activeConvId) return;
+  const btn = document.getElementById('requestSuggestionBtn');
+  const origHtml = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-xs me-1"></span>Thinking…';
+
+  try {
+    const res = await apiPost(API.aiSuggest(activeConvId), {});
+    if (res.suggestion) {
+      showSuggestion(res.suggestion, res.confidence);
+    } else {
+      alert(res.detail || 'No suggestion could be generated.');
+    }
+  } catch (e) {
+    alert(`AI Suggestion error: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = origHtml;
+  }
+}
+
+async function toggleHandover(action) {
+  if (!activeConvId) return;
+  try {
+    await apiPost(API.aiHandover(activeConvId), { action });
+    await loadMessages(activeConvId);
+    await loadConversations();
+  } catch (e) {
+    alert(`Handover action failed: ${e.message}`);
+  }
+}
+
+async function generateSummary() {
+  if (!activeConvId) return;
+  const btn = document.getElementById('refreshSummaryBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-xs me-1"></span>Summarizing…';
+  }
+
+  try {
+    const res = await apiPost(API.aiSummarize(activeConvId), {});
+    if (res.summary) {
+      const summaryBox = document.getElementById('aiSummaryBox');
+      if (summaryBox) {
+        summaryBox.innerHTML = `<div class="small text-dark p-2 bg-white rounded border" style="white-space: pre-wrap; font-size:.8rem;">${escHtml(res.summary)}</div>`;
+      }
+    }
+  } catch (e) {
+    alert(`Summary generation failed: ${e.message}`);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-rotate me-1"></i>Update';
+    }
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text || !activeConvId) return;
+
+  const isNote = document.getElementById('noteToggle').checked;
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-xs"></span>';
+
+  try {
+    await apiPost(API.send(activeConvId), { text, is_internal_note: isNote });
+    input.value = '';
+    await loadMessages(activeConvId);
+    await loadConversations();
+  } catch(e) {
+    alert(`Failed to send: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i>';
+    input.focus();
+  }
+}
+
+function startPolling() {
+  clearInterval(pollTimer);
+  pollTimer = setInterval(loadConversations, 5000);
+}
+
+function startMsgPolling(id) {
+  clearInterval(msgPollTimer);
+  msgPollTimer = setInterval(() => {
+    if (activeConvId === id) loadMessages(id);
+  }, 5000);
+}
+
+document.querySelectorAll('.status-filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.status-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filters.status = btn.dataset.status;
+    loadConversations();
+  });
+});
+
+document.querySelectorAll('.channel-filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.channel-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filters.channel = btn.dataset.channel;
+    loadConversations();
+  });
+});
+
+let searchTimer;
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    filters.search = e.target.value.trim();
+    loadConversations();
+  }, 350);
+});
+
+document.getElementById('requestSuggestionBtn')?.addEventListener('click', requestSuggestion);
+document.getElementById('regenerateSuggestionBtn')?.addEventListener('click', requestSuggestion);
+document.getElementById('dismissSuggestionBtn')?.addEventListener('click', hideSuggestion);
+document.getElementById('insertSuggestionBtn')?.addEventListener('click', insertSuggestion);
+document.getElementById('sendSuggestionBtn')?.addEventListener('click', sendSuggestedReply);
+
+document.getElementById('sendBtn').addEventListener('click', sendMessage);
+document.getElementById('msgInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+document.getElementById('statusSelect').addEventListener('change', async (e) => {
+  if (!activeConvId) return;
+  try {
+    await apiPost(API.status(activeConvId), { status: e.target.value });
+    await loadConversations();
+  } catch(err) { alert(err.message); }
+});
+
+document.getElementById('prioritySelect').addEventListener('change', async (e) => {
+  if (!activeConvId) return;
+  try {
+    await apiPost(API.priority(activeConvId), { priority: e.target.value });
+    await loadConversations();
+  } catch(err) { alert(err.message); }
+});
+
+function escHtml(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+loadConversations();
+startPolling();
+</script>
+{% endblock %}

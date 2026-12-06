@@ -1,0 +1,54 @@
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 pb-2 border-bottom">
+    <ul class="nav nav-pills gap-1">
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'dashboard' %}active{% endif %}" href="{% url 'business_content_studio' %}">
+                <i class="fa-solid fa-chart-pie me-1"></i>Overview
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'calendar' %}active{% endif %}" href="{% url 'content_studio_calendar' %}">
+                <i class="fa-solid fa-calendar-days me-1"></i>Calendar
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'composer' %}active{% endif %}" href="{% url 'content_studio_composer' %}">
+                <i class="fa-solid fa-pen-to-square me-1"></i>Composer
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'drafts' %}active{% endif %}" href="{% url 'content_studio_drafts' %}">
+                <i class="fa-solid fa-list-check me-1"></i>Posts &amp; Queue
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'media' %}active{% endif %}" href="{% url 'content_studio_media' %}">
+                <i class="fa-solid fa-images me-1"></i>Media Library
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'templates' %}active{% endif %}" href="{% url 'content_studio_templates' %}">
+                <i class="fa-solid fa-layer-group me-1"></i>Templates
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'accounts' %}active{% endif %}" href="{% url 'content_studio_accounts' %}">
+                <i class="fa-solid fa-share-nodes me-1"></i>Social Accounts
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'analytics' %}active{% endif %}" href="{% url 'content_studio_analytics' %}">
+                <i class="fa-solid fa-chart-line me-1"></i>Analytics
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link {% if active_tab == 'settings' %}active{% endif %}" href="{% url 'content_studio_settings' %}">
+                <i class="fa-solid fa-sliders me-1"></i>Settings
+            </a>
+        </li>
+    </ul>
+    <div>
+        <a href="{% url 'content_studio_composer' %}" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-plus me-1"></i>Create Post
+        </a>
+    </div>
+</div>

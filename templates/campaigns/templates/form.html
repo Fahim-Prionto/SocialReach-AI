@@ -1,0 +1,71 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}{% if is_create %}Create Template{% else %}Edit Template{% endif %} — SocialReach AI{% endblock %}
+{% block page_title %}{% if is_create %}New Message Template{% else %}Edit Template: {{ template.name }}{% endif %}{% endblock %}
+{% block breadcrumb_item %}<a href="{% url 'campaign_template_list' %}" class="text-decoration-none">Templates</a> / {% if is_create %}Create{% else %}Edit{% endif %}{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <form method="post" class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+            {% csrf_token %}
+            <h5 class="fw-bold mb-3 text-dark">Template Information</h5>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Template Name <span class="text-danger">*</span></label>
+                {{ form.name }}
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Category</label>
+                    {{ form.category }}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Channel Type</label>
+                    {{ form.channel_type }}
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Description</label>
+                {{ form.description }}
+            </div>
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Template Content <span class="text-danger">*</span></label>
+                {{ form.content }}
+                <div class="form-text">Placeholders: <code>&#123;&#123;first_name&#125;&#125;</code>, <code>&#123;&#123;customer_name&#125;&#125;</code>, <code>&#123;&#123;business_name&#125;&#125;</code>, <code>&#123;&#123;company&#125;&#125;</code></div>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">CTA Button Text</label>
+                    {{ form.cta_button_text }}
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">CTA Button URL</label>
+                    {{ form.cta_button_url }}
+                </div>
+            </div>
+            <div class="p-3 border rounded bg-light mb-4">
+                <div class="form-check mb-2">
+                    {{ form.is_whatsapp_official }}
+                    <label class="form-check-label fw-semibold small" for="{{ form.is_whatsapp_official.id_for_label }}">This is an official Meta-approved WhatsApp template</label>
+                </div>
+                <div class="row g-2">
+                    <div class="col-md-8">
+                        <label class="form-label small">WhatsApp Template Identifier</label>
+                        {{ form.whatsapp_template_name }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small">Language Code</label>
+                        {{ form.whatsapp_language }}
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex justify-content-end gap-2">
+                <a href="{% url 'campaign_template_list' %}" class="btn btn-outline-secondary btn-sm px-3">Cancel</a>
+                <button type="submit" class="btn btn-primary btn-sm px-4">Save Template</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

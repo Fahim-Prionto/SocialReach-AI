@@ -1,0 +1,271 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{{ customer.name }} — Customer Profile{% endblock %}
+{% block page_title %}{{ customer.name }}{% endblock %}
+{% block breadcrumb_item %}Customer Profile{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'crm_customer_edit' customer.pk %}" class="btn btn-outline-primary btn-sm shadow-sm">
+        <i class="fa-solid fa-pen-to-square me-1"></i>Edit
+    </a>
+    <a href="{% url 'crm_sale_create' %}?customer_id={{ customer.pk }}" class="btn btn-success btn-sm shadow-sm">
+        <i class="fa-solid fa-cart-plus me-1"></i>New Sale
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4">
+    <!-- Left Column: Activity Timeline & Log Activity -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Activity Timeline</h6>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#logActivityModal">
+                    <i class="fa-solid fa-plus me-1"></i>Log Activity
+                </button>
+            </div>
+
+            <!-- Timeline items -->
+            <div class="timeline ps-3 border-start border-2 border-primary border-opacity-25 ms-2 py-2">
+                {% for act in activities %}
+                <div class="position-relative mb-4 ps-3">
+                    <div class="position-absolute rounded-circle bg-primary text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 22px; height: 22px; left: -12px; top: 0; font-size: 0.6rem;">
+                        {% if act.activity_type == 'CALL' %}<i class="fa-solid fa-phone"></i>
+                        {% elif act.activity_type == 'EMAIL' %}<i class="fa-solid fa-envelope"></i>
+                        {% elif act.activity_type == 'MEETING' %}<i class="fa-solid fa-users"></i>
+                        {% elif act.activity_type == 'NOTE' %}<i class="fa-solid fa-note-sticky"></i>
+                        {% else %}<i class="fa-solid fa-bolt"></i>{% endif %}
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small text-dark">{{ act.title }}</span>
+                        <span class="text-muted" style="font-size: 0.72rem;">{{ act.created_at|date:"M d, Y h:i A" }}</span>
+                    </div>
+                    {% if act.description %}
+                    <p class="text-muted small mb-1 mt-1">{{ act.description }}</p>
+                    {% endif %}
+                    <span class="text-muted" style="font-size: 0.7rem;"><i class="fa-solid fa-user me-1"></i>{{ act.user.get_full_name|default:act.user.email }}</span>
+                </div>
+                {% empty %}
+                <div class="text-muted small py-3">No activity logged yet. Click "Log Activity" above to add meetings, notes, or calls.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Tabs Section: Leads, Sales, Invoices, Documents -->
+        <div class="card border-0 shadow-sm p-4">
+            <ul class="nav nav-tabs small fw-bold mb-3" id="customerTabs" role="tablist">
+                <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#leadsTab">Related Leads ({{ leads.count }})</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#salesTab">Sales History ({{ sales.count }})</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#docsTab">Documents</a></li>
+                <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#notesTab">Notes</a></li>
+            </ul>
+            <div class="tab-content small">
+                <!-- Leads Tab -->
+                <div class="tab-pane fade show active" id="leadsTab">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead class="table-light"><tr><th>Lead</th><th>Stage</th><th>Value</th><th>Date</th></tr></thead>
+                            <tbody>
+                                {% for l in leads %}
+                                <tr>
+                                    <td><a href="{% url 'crm_lead_detail' l.pk %}" class="fw-semibold text-dark text-decoration-none">{{ l.name }}</a></td>
+                                    <td><span class="badge bg-light text-dark border">{{ l.stage.name|default:"New" }}</span></td>
+                                    <td>{{ crm_settings.currency_symbol }} {{ l.estimated_value|default:"0.00" }}</td>
+                                    <td>{{ l.created_at|date:"M d, Y" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="text-center text-muted py-3">No leads linked to this customer.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sales Tab -->
+                <div class="tab-pane fade" id="salesTab">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead class="table-light"><tr><th>Sale #</th><th>Date</th><th>Total</th><th>Paid</th><th>Status</th></tr></thead>
+                            <tbody>
+                                {% for s in sales %}
+                                <tr>
+                                    <td><a href="{% url 'crm_sale_detail' s.pk %}" class="fw-semibold text-primary text-decoration-none">{{ s.sale_number }}</a></td>
+                                    <td>{{ s.sale_date }}</td>
+                                    <td class="fw-bold">{{ crm_settings.currency_symbol }} {{ s.total_amount }}</td>
+                                    <td class="text-success">{{ crm_settings.currency_symbol }} {{ s.paid_amount }}</td>
+                                    <td><span class="badge bg-light text-dark border">{{ s.get_status_display }}</span></td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-center text-muted py-3">No sales recorded.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Documents Tab -->
+                <div class="tab-pane fade" id="docsTab">
+                    <form method="post" action="{% url 'crm_customer_upload_doc' customer.pk %}" enctype="multipart/form-data" class="mb-3 p-3 bg-light rounded-3">
+                        {% csrf_token %}
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-5">
+                                <input type="text" name="title" class="form-control form-control-sm" placeholder="Document title..." required>
+                            </div>
+                            <div class="col-md-5">
+                                <input type="file" name="file" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-primary btn-sm w-100">Upload</button>
+                            </div>
+                        </div>
+                    </form>
+                    <ul class="list-group list-group-flush">
+                        {% for doc in documents %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <div>
+                                <i class="fa-solid fa-file-pdf text-danger me-2"></i>
+                                <span class="fw-semibold">{{ doc.title }}</span>
+                                <span class="text-muted ms-2" style="font-size: 0.72rem;">{{ doc.created_at|date:"M d, Y" }}</span>
+                            </div>
+                            <a href="{% url 'crm_customer_document_download' customer.pk doc.pk %}" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-download"></i></a>
+                        </li>
+                        {% empty %}
+                        <li class="list-group-item px-0 text-muted">No documents uploaded.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <!-- Notes Tab -->
+                <div class="tab-pane fade" id="notesTab">
+                    <form method="post" action="{% url 'crm_customer_add_note' customer.pk %}" class="mb-3">
+                        {% csrf_token %}
+                        <textarea name="note" class="form-control form-control-sm mb-2" rows="2" placeholder="Write internal note..." required></textarea>
+                        <button type="submit" class="btn btn-primary btn-sm">Add Note</button>
+                    </form>
+                    <ul class="list-group list-group-flush">
+                        {% for n in notes %}
+                        <li class="list-group-item px-0">
+                            <p class="mb-1 text-dark">{{ n.note }}</p>
+                            <small class="text-muted"><i class="fa-solid fa-user me-1"></i>{{ n.author.get_full_name|default:n.author.email }} &bull; {{ n.created_at|date:"M d, Y h:i A" }}</small>
+                        </li>
+                        {% empty %}
+                        <li class="list-group-item px-0 text-muted">No internal notes added.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Customer Information Card -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm p-4 mb-4">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-4 shadow-sm" style="width: 52px; height: 52px;">
+                    {{ customer.name|first|upper }}
+                </div>
+                <div>
+                    <h5 class="fw-bold mb-0 text-dark">{{ customer.name }}</h5>
+                    {% if customer.company_name %}<span class="text-muted small"><i class="fa-solid fa-building me-1"></i>{{ customer.company_name }}</span>{% endif %}
+                </div>
+            </div>
+
+            <!-- Financial Summary Box -->
+            <div class="p-3 bg-light rounded-3 mb-3">
+                <div class="row text-center">
+                    <div class="col-6 border-end">
+                        <span class="text-muted small d-block">Total Sales</span>
+                        <span class="fw-bold text-success fs-6">{{ crm_settings.currency_symbol }} {{ customer.total_sales|default:"0.00" }}</span>
+                    </div>
+                    <div class="col-6">
+                        <span class="text-muted small d-block">Outstanding Due</span>
+                        <span class="fw-bold text-danger fs-6">{{ crm_settings.currency_symbol }} {{ customer.outstanding_due|default:"0.00" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="vstack gap-2 small">
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Category:</span>
+                    <span class="fw-semibold text-dark">{{ customer.get_category_display }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Phone:</span>
+                    <span class="fw-semibold text-dark"><a href="tel:{{ customer.phone }}" class="text-decoration-none">{{ customer.phone }}</a></span>
+                </div>
+                {% if customer.alt_phone %}
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Alternative Phone:</span>
+                    <span class="fw-semibold text-dark">{{ customer.alt_phone }}</span>
+                </div>
+                {% endif %}
+                {% if customer.email %}
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Email:</span>
+                    <span class="fw-semibold text-dark">{{ customer.email }}</span>
+                </div>
+                {% endif %}
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">City / District:</span>
+                    <span class="fw-semibold text-dark">{{ customer.city|default:"—" }}{% if customer.district %}, {{ customer.district }}{% endif %}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Account Owner:</span>
+                    <span class="fw-semibold text-dark">{{ customer.assigned_to.get_full_name|default:customer.assigned_to.email|default:"Unassigned" }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1 border-bottom">
+                    <span class="text-muted">Customer Since:</span>
+                    <span class="fw-semibold text-dark">{{ customer.created_at|date:"M d, Y" }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-1">
+                    <span class="text-muted">Account Status:</span>
+                    <span>
+                        {% if customer.is_active %}<span class="badge bg-success">Active</span>
+                        {% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Log Activity Modal -->
+<div class="modal fade" id="logActivityModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <form method="post" action="{% url 'crm_customer_log_activity' customer.pk %}">
+                {% csrf_token %}
+                <div class="modal-header border-0 pb-0">
+                    <h6 class="modal-title fw-bold"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Log Customer Activity</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Activity Type *</label>
+                        <select name="activity_type" class="form-select form-select-sm" required>
+                            <option value="CALL">Phone Call</option>
+                            <option value="EMAIL">Email</option>
+                            <option value="MEETING">Meeting</option>
+                            <option value="NOTE">Internal Note</option>
+                            <option value="OTHER">Other Interaction</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Subject / Title *</label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g. Discussed proposal pricing" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Description / Meeting Notes</label>
+                        <textarea name="description" class="form-control form-control-sm" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">Save Activity</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

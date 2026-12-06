@@ -1,0 +1,33 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Lead Sources — SocialReach AI{% endblock %}
+{% block page_title %}Lead Sources{% endblock %}
+{% block breadcrumb_item %}Lead Sources{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'crm_lead_source_create' %}" class="btn btn-primary btn-sm shadow-sm"><i class="fa-solid fa-plus me-1"></i>New Source</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th>Source Name</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody class="small">
+                {% for s in sources %}
+                <tr>
+                    <td class="fw-bold">{{ s.name }}</td>
+                    <td>{% if s.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="2" class="text-center text-muted py-4">No lead sources configured.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

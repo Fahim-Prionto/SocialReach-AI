@@ -1,0 +1,44 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{{ report.name }} — Custom Report{% endblock %}
+{% block page_title %}{{ report.name }}{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="reports" %}
+    <div class="card border-0 shadow-sm p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h5 class="fw-bold mb-0">{{ report.name }}</h5>
+                <span class="small text-muted">{{ report.get_data_source_display }} &bull; {{ report.description }}</span>
+            </div>
+            {% if can_export %}
+            <form method="post" action="{% url 'analytics_export_create' %}" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="report_id" value="{{ report.id }}">
+                <select name="export_format" class="form-select form-select-sm" style="width:auto;">
+                    <option value="CSV">CSV</option>
+                    <option value="XLSX">Excel (XLSX)</option>
+                    <option value="PDF">PDF</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">Export</button>
+            </form>
+            {% endif %}
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <tbody>
+                    {% for row in result.rows %}
+                    <tr>
+                        {% for k, v in row.items %}
+                        <td><span class="text-muted small">{{ k }}:</span> <strong>{{ v|default:"—" }}</strong></td>
+                        {% endfor %}
+                    </tr>
+                    {% empty %}
+                    <tr><td class="text-muted text-center py-3">No data returned for this report period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

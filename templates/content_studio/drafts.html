@@ -1,0 +1,91 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Posts &amp; Queue — {{ business.name }}{% endblock %}
+{% block page_title %}Posts, Drafts &amp; Publishing Queue{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="drafts" %}
+
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body py-3">
+            <form method="get" class="row g-2 align-items-center">
+                <div class="col-md-4">
+                    <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Search title or caption...">
+                </div>
+                <div class="col-md-3">
+                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Statuses</option>
+                        {% for val, label in status_choices %}
+                        <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <select name="platform" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Platforms</option>
+                        <option value="FACEBOOK" {% if platform_filter == 'FACEBOOK' %}selected{% endif %}>Facebook</option>
+                        <option value="INSTAGRAM" {% if platform_filter == 'INSTAGRAM' %}selected{% endif %}>Instagram</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-sm btn-primary w-100">Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Title &amp; Caption</th>
+                        <th>Targets</th>
+                        <th>Status</th>
+                        <th>Approval</th>
+                        <th>Scheduled / Published</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for post in posts %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'content_studio_post_detail' post.id %}" class="fw-semibold text-decoration-none">{{ post.title }}</a>
+                            <div class="small text-muted">{{ post.base_caption|truncatechars:70 }}</div>
+                        </td>
+                        <td>
+                            {% for t in post.targets.all %}
+                            <span class="badge bg-light text-dark border mb-1">
+                                {% if t.platform == 'FACEBOOK' %}<i class="fa-brands fa-facebook text-primary"></i>{% else %}<i class="fa-brands fa-instagram text-danger"></i>{% endif %}
+                                {{ t.channel_connection.display_name }} ({{ t.media_format }})
+                            </span>
+                            {% endfor %}
+                        </td>
+                        <td><span class="badge bg-secondary">{{ post.get_status_display }}</span></td>
+                        <td><span class="small">{{ post.get_approval_status_display }}</span></td>
+                        <td class="small text-muted">
+                            {% if post.published_at %}
+                                Published {{ post.published_at|date:"M d, H:i" }}
+                            {% elif post.scheduled_at %}
+                                Scheduled {{ post.scheduled_at|date:"M d, H:i" }} ({{ post.timezone }})
+                            {% else %}
+                                Updated {{ post.updated_at|date:"M d, H:i" }}
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'content_studio_post_detail' post.id %}" class="btn btn-sm btn-outline-primary">View</a>
+                            {% if post.is_editable %}
+                            <a href="{% url 'content_studio_post_edit' post.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-4">No posts match your filter criteria.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

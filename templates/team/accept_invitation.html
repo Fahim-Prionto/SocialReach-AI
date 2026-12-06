@@ -1,0 +1,81 @@
+{% extends "base_auth.html" %}
+
+{% block title %}Join {{ invitation.business.name }} | SocialReach AI{% endblock %}
+
+{% block auth_content %}
+<div class="text-center mb-4">
+    <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 56px; height: 56px;">
+        <i class="fa-solid fa-user-plus fa-xl"></i>
+    </div>
+    <h4 class="fw-bold text-dark">Workspace Invitation</h4>
+    <p class="text-muted small">
+        You were invited to join <strong class="text-dark">{{ invitation.business.name }}</strong> as a <span class="badge bg-primary bg-opacity-10 text-primary">{{ invitation.get_role_display }}</span>.
+    </p>
+</div>
+
+{% if is_expired %}
+<div class="alert alert-warning text-center" role="alert">
+    <i class="fa-solid fa-clock-rotate-left fa-lg mb-2 d-block"></i>
+    <strong>Invitation Expired or Invalid</strong>
+    <p class="small mb-0 mt-1">This invitation link has expired or has already been used. Please ask your workspace administrator to resend an invite.</p>
+</div>
+<div class="text-center mt-3">
+    <a href="{% url 'login' %}" class="btn btn-primary btn-sm">Go to Login</a>
+</div>
+{% else %}
+
+{% if existing_user %}
+<div class="card bg-light border-0 p-3 mb-4 rounded-3 text-center">
+    <p class="small text-muted mb-2">An existing account was detected for <strong>{{ invitation.email }}</strong>.</p>
+    <a href="{% url 'login' %}?next={{ request.path }}" class="btn btn-primary btn-sm">Log in to accept and enter workspace</a>
+</div>
+{% else %}
+<form method="post" class="needs-loading">
+    {% csrf_token %}
+
+    <div class="mb-3">
+        <label class="form-label fw-semibold small text-dark">Email Address</label>
+        <input type="email" class="form-control bg-light" value="{{ invitation.email }}" disabled>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <label class="form-label fw-semibold small text-dark">First Name <span class="text-danger">*</span></label>
+            {{ form.first_name }}
+            {% if form.first_name.errors %}
+            <div class="text-danger small mt-1">{{ form.first_name.errors.0 }}</div>
+            {% endif %}
+        </div>
+        <div class="col-6">
+            <label class="form-label fw-semibold small text-dark">Last Name <span class="text-danger">*</span></label>
+            {{ form.last_name }}
+            {% if form.last_name.errors %}
+            <div class="text-danger small mt-1">{{ form.last_name.errors.0 }}</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label fw-semibold small text-dark">Create Password <span class="text-danger">*</span></label>
+        {{ form.password }}
+        {% if form.password.errors %}
+        <div class="text-danger small mt-1">{{ form.password.errors.0 }}</div>
+        {% endif %}
+    </div>
+
+    <div class="mb-4">
+        <label class="form-label fw-semibold small text-dark">Confirm Password <span class="text-danger">*</span></label>
+        {{ form.confirm_password }}
+        {% if form.confirm_password.errors %}
+        <div class="text-danger small mt-1">{{ form.confirm_password.errors.0 }}</div>
+        {% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100 py-2 shadow-sm">
+        <i class="fa-solid fa-check me-1"></i> Accept & Join Workspace
+    </button>
+</form>
+{% endif %}
+
+{% endif %}
+{% endblock %}

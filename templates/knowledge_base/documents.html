@@ -1,0 +1,136 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Knowledge Documents — SocialReach AI{% endblock %}
+{% block page_title %}Knowledge Base: Documents{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Uploaded Knowledge Documents</h4>
+            <p class="text-muted mb-0">Upload brochures, product manuals, catalogs, and guidelines (PDF, DOCX, XLSX, CSV, TXT).</p>
+        </div>
+        <a href="{% url 'business_knowledge_base' %}" class="btn btn-light border btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to KB
+        </a>
+    </div>
+
+    <!-- Upload Box Card -->
+    {% if is_admin %}
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+        <h6 class="fw-bold mb-3"><i class="fa-solid fa-cloud-arrow-up text-primary me-2"></i>Upload New Knowledge Document</h6>
+        <form method="post" action="{% url 'kb_document_upload' %}" enctype="multipart/form-data" class="row g-3">
+            {% csrf_token %}
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Document Title (Optional)</label>
+                {{ upload_form.title }}
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Select File (Max 25 MB)</label>
+                {{ upload_form.file }}
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fa-solid fa-file-arrow-up me-1"></i>Upload & Index
+                </button>
+            </div>
+            <div class="col-12">
+                <label class="form-label small fw-semibold">Description / Notes</label>
+                {{ upload_form.description }}
+            </div>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Documents List -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Document</th>
+                        <th>Type</th>
+                        <th>Size</th>
+                        <th>Pages / Chunks</th>
+                        <th>Status</th>
+                        <th>Uploaded</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for doc in documents %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="rounded-2 p-2 bg-light border text-primary">
+                                    {% if doc.file_type == 'PDF' %}
+                                        <i class="fa-solid fa-file-pdf text-danger"></i>
+                                    {% elif doc.file_type == 'DOCX' %}
+                                        <i class="fa-solid fa-file-word text-primary"></i>
+                                    {% elif doc.file_type == 'XLSX' or doc.file_type == 'CSV' %}
+                                        <i class="fa-solid fa-file-excel text-success"></i>
+                                    {% else %}
+                                        <i class="fa-solid fa-file-lines text-secondary"></i>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <div class="fw-bold text-dark">{{ doc.source.title|default:doc.original_filename }}</div>
+                                    <div class="small text-muted">{{ doc.original_filename }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border">{{ doc.file_type }}</span>
+                        </td>
+                        <td class="small text-muted">
+                            {{ doc.file_size_bytes|filesizeformat }}
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary-subtle text-secondary">{{ doc.page_count }} pgs</span>
+                            <span class="badge bg-primary-subtle text-primary">{{ doc.chunk_count }} chunks</span>
+                        </td>
+                        <td>
+                            {% if doc.source.status == 'INDEXED' %}
+                                <span class="badge bg-success-subtle text-success">Indexed</span>
+                            {% elif doc.source.status == 'PROCESSING' or doc.source.status == 'QUEUED' %}
+                                <span class="badge bg-warning-subtle text-warning">Processing</span>
+                            {% elif doc.source.status == 'FAILED' %}
+                                <span class="badge bg-danger-subtle text-danger" title="{{ doc.source.error_message }}">Failed</span>
+                            {% else %}
+                                <span class="badge bg-light text-muted">{{ doc.source.get_status_display }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">
+                            {{ doc.created_at|date:"M d, Y" }}
+                        </td>
+                        <td class="text-end">
+                            <form action="{% url 'kb_document_reindex' doc.id %}" method="post" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-primary me-1" title="Re-index Document">
+                                    <i class="fa-solid fa-arrows-rotate"></i>
+                                </button>
+                            </form>
+                            {% if is_admin %}
+                            <form action="{% url 'kb_document_delete' doc.id %}" method="post" class="d-inline" onsubmit="return confirm('Delete this document and all its indexed chunks?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="fa-solid fa-folder-open fs-2 mb-2 d-block text-secondary opacity-50"></i>
+                            No documents uploaded yet. Upload your first PDF, Word, or Excel file above!
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

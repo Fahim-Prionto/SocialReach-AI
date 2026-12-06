@@ -1,0 +1,545 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}AI Intelligence Engine — SocialReach AI{% endblock %}
+{% block page_title %}AI Assistant & Copilot{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">
+            <i class="fa-solid fa-robot text-primary me-2"></i>AI Intelligence Engine & Copilot
+        </h4>
+        <p class="text-muted mb-0">
+            Configure autonomous customer replies, intent recognition, brand tone, safety guardrails, and human handover for <strong>{{ business.name }}</strong>.
+        </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        {% if ai_settings.is_enabled %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                <i class="fa-solid fa-circle-check me-1"></i>AI Active
+            </span>
+        {% else %}
+            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-3 py-2">
+                <i class="fa-solid fa-circle-pause me-1"></i>AI Paused
+            </span>
+        {% endif %}
+
+        {% if ai_settings.auto_reply_enabled %}
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                <i class="fa-solid fa-bolt me-1"></i>Auto-Reply ON
+            </span>
+        {% else %}
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2">
+                <i class="fa-solid fa-hand me-1"></i>Auto-Reply OFF (Safe)
+            </span>
+        {% endif %}
+    </div>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    {% endfor %}
+{% endif %}
+
+<!-- KPI Metrics Overview -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                    <i class="fa-solid fa-microchip fa-lg"></i>
+                </div>
+                <div>
+                    <span class="text-muted small d-block">Total Tokens (In/Out)</span>
+                    <h4 class="fw-bold mb-0">{{ total_tokens|default:"0" }}</h4>
+                    <span class="small text-muted" style="font-size: .75rem;">Prompt: {{ prompt_tokens }} | Comp: {{ completion_tokens }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 bg-success bg-opacity-10 text-success p-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                    <i class="fa-solid fa-dollar-sign fa-lg"></i>
+                </div>
+                <div>
+                    <span class="text-muted small d-block">Estimated Usage Cost</span>
+                    <h4 class="fw-bold mb-0">${{ estimated_cost_usd|floatformat:4 }}</h4>
+                    <span class="small text-muted" style="font-size: .75rem;">{{ total_requests }} total request(s)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 bg-info bg-opacity-10 text-info p-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                    <i class="fa-solid fa-chart-pie fa-lg"></i>
+                </div>
+                <div>
+                    <span class="text-muted small d-block">Success Rate</span>
+                    <h4 class="fw-bold mb-0">{{ success_rate }}%</h4>
+                    <span class="small {% if failed_requests > 0 %}text-danger{% else %}text-muted{% endif %}" style="font-size: .75rem;">
+                        {{ successful_requests }} success / {{ failed_requests }} failed
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card border-0 shadow-sm p-3 h-100">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-3 bg-warning bg-opacity-10 text-warning p-3 d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                    <i class="fa-solid fa-headset fa-lg"></i>
+                </div>
+                <div>
+                    <span class="text-muted small d-block">Human Handovers</span>
+                    <h4 class="fw-bold mb-0">{{ active_handovers }} <span class="small text-muted fw-normal" style="font-size: .8rem;">active</span></h4>
+                    <span class="small text-muted" style="font-size: .75rem;">Total: {{ total_handovers }} | Resolved: {{ resolved_handovers }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Settings Form -->
+    <div class="col-lg-8">
+        <form method="post" action="{% url 'business_ai_assistant' %}">
+            {% csrf_token %}
+
+            <!-- Card 1: Core Persona & Tone -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-sliders text-primary"></i>
+                    <h5 class="fw-bold mb-0">Assistant Persona & Tone</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12 mb-2">
+                            <div class="form-check form-switch fs-5">
+                                {{ form.is_enabled }}
+                                <label class="form-check-label fs-6 fw-bold ms-2" for="{{ form.is_enabled.id_for_label }}">
+                                    Enable AI Assistant Engine
+                                </label>
+                                <div class="form-text small">When enabled, AI classifies inbound customer messages, suggests replies, and executes auto-responses.</div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Assistant Name</label>
+                            {{ form.assistant_name }}
+                            <div class="form-text small">e.g. SocialReach Copilot, Sarah, SupportBot</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Business Brand Name</label>
+                            {{ form.business_display_name }}
+                            <div class="form-text small">How your business is named in replies.</div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Communication Tone</label>
+                            {{ form.communication_tone }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Response Length</label>
+                            {{ form.response_length }}
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Default Language</label>
+                            {{ form.default_language }}
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Custom Tone Guidance (Optional)</label>
+                            {{ form.custom_tone_instruction }}
+                            <div class="form-text small">Applies when Tone is set to 'Custom' (e.g. "Warm, empathetic, cheerful with polite Bengali greetings").</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Supported Languages</label>
+                            {{ form.supported_languages_raw }}
+                            <div class="form-text small">Comma-separated codes: <code>en</code> (English), <code>bn</code> (Bengali script), <code>bn-en</code> (Banglish).</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 2: Automation & Handover Controls -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-robot text-primary"></i>
+                    <h5 class="fw-bold mb-0">Automation & Human Handover</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <div class="p-3 rounded-3 border bg-light">
+                                <div class="form-check form-switch mb-1">
+                                    {{ form.auto_reply_enabled }}
+                                    <label class="form-check-label fw-bold text-dark ms-2" for="{{ form.auto_reply_enabled.id_for_label }}">
+                                        Enable Autonomous Auto-Replies
+                                    </label>
+                                </div>
+                                <div class="small text-muted ps-4">
+                                    <i class="fa-solid fa-triangle-exclamation text-warning me-1"></i>
+                                    When enabled, the AI immediately dispatches responses to customers across WhatsApp, Messenger, and Instagram if confidence threshold is met and session window is open.
+                                    <em>Keep disabled if human review is required before sending.</em>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                {{ form.suggestions_enabled }}
+                                <label class="form-check-label fw-semibold ms-2" for="{{ form.suggestions_enabled.id_for_label }}">
+                                    Generate Suggestions for Agents
+                                </label>
+                            </div>
+                            <div class="form-text small">Pre-composes intelligent reply drafts for agents in the Unified Inbox.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="form-check form-switch">
+                                {{ form.human_handover_enabled }}
+                                <label class="form-check-label fw-semibold ms-2" for="{{ form.human_handover_enabled.id_for_label }}">
+                                    Enable Human Handover System
+                                </label>
+                            </div>
+                            <div class="form-text small">Automatically pauses AI and alerts human agents on escalations.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Confidence Threshold (0.1 – 1.0)</label>
+                            {{ form.confidence_threshold }}
+                            <div class="form-text small">Default <code>0.70</code>. Responses below this threshold trigger fallback or handover.</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Model Engine</label>
+                            {{ form.model_name }}
+                            <div class="form-text small">Default: <code>gpt-4o-mini</code>. High performance and cost efficiency.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Welcome Greeting Message</label>
+                            {{ form.welcome_message }}
+                            <div class="form-text small">Suggested or sent when a customer initiates their very first message.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Safe Fallback Message</label>
+                            {{ form.fallback_response }}
+                            <div class="form-text small">Dispatched or displayed when AI is uncertain or information is missing.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Business Knowledge & Safety Guardrails -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-shield-halved text-primary"></i>
+                    <h5 class="fw-bold mb-0">Business Knowledge Context & Guardrails</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Business Instructions & Knowledge Base</label>
+                        {{ form.business_instructions }}
+                        <div class="form-text small">
+                            Provide your official business context: products, services, operating hours, return policies, shipping timelines, delivery costs, and common FAQs.
+                            <strong>Anti-Hallucination Guardrail:</strong> The AI is strictly instructed to only use this provided context and never invent unlisted prices or policies.
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Restricted Topics</label>
+                            {{ form.restricted_topics_raw }}
+                            <div class="form-text small">Comma-separated topics the AI must never discuss (e.g. <code>internal pricing, refund guarantees, medical advice</code>).</div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Escalation Keywords</label>
+                            {{ form.escalation_keywords_raw }}
+                            <div class="form-text small">Keywords that instantly trigger human agent handover (e.g. <code>agent, human, supervisor, complaint, fraud, manush</code>).</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 4: Dedicated API Key (Optional) -->
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-key text-primary"></i>
+                    <h5 class="fw-bold mb-0">Dedicated API Key (Optional)</h5>
+                </div>
+                <div class="card-body p-4">
+                    <label class="form-label fw-semibold">Custom OpenAI API Key</label>
+                    {{ form.custom_api_key }}
+                    <div class="form-text small">
+                        Leave blank to utilize SocialReach AI platform default billing.
+                        If provided, your key is encrypted at rest using AES-128 Fernet encryption and never shown in logs or HTML.
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mb-5">
+                <a href="{% url 'unified_inbox' %}" class="btn btn-outline-secondary">Go to Inbox</a>
+                <button type="submit" class="btn btn-primary px-4 fw-bold">
+                    <i class="fa-solid fa-save me-2"></i>Save AI Settings
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Right Column: Interactive Test Simulator & Recent Telemetry -->
+    <div class="col-lg-4">
+        <!-- Live AI Simulator -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                <i class="fa-solid fa-vial text-info"></i>
+                <h5 class="fw-bold mb-0">Interactive AI Simulator</h5>
+            </div>
+            <div class="card-body p-3">
+                <p class="small text-muted mb-3">
+                    Test your current persona, tone, and knowledge context with a simulated customer message.
+                </p>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Sample Customer Message</label>
+                    <textarea id="simulatorInput" class="form-control form-control-sm" rows="3" placeholder="e.g. 'Price koto eitar?' or 'I need to speak with a human agent'"></textarea>
+                </div>
+
+                <button id="runSimulatorBtn" class="btn btn-sm btn-outline-primary w-100 fw-semibold mb-3">
+                    <i class="fa-solid fa-play me-1"></i>Run AI Test
+                </button>
+
+                <!-- Results Output Box -->
+                <div id="simulatorResultBox" class="p-3 rounded-3 border bg-light d-none">
+                    <div class="d-flex gap-1 flex-wrap mb-2">
+                        <span id="simIntentBadge" class="badge bg-primary">INTENT</span>
+                        <span id="simSentimentBadge" class="badge bg-secondary">SENTIMENT</span>
+                        <span id="simLangBadge" class="badge bg-dark">LANG</span>
+                    </div>
+
+                    <div class="small fw-semibold text-muted mb-1">Generated Response Preview:</div>
+                    <div id="simReplyText" class="p-2 bg-white rounded border small text-dark mb-2" style="font-size: .85rem;"></div>
+
+                    <div class="d-flex justify-content-between text-muted" style="font-size: .75rem;">
+                        <span id="simConfidenceSpan">Confidence: --</span>
+                        <span id="simLatencySpan">Latency: -- ms</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Telemetry Logs -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                <i class="fa-solid fa-chart-line text-primary"></i>
+                <h5 class="fw-bold mb-0">Recent Telemetry</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: .8rem;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Action</th>
+                                <th>Tokens</th>
+                                <th>Latency</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in recent_logs %}
+                            <tr>
+                                <td>
+                                    <span class="badge {% if log.action_type == 'AUTO_REPLY' %}bg-success{% elif log.action_type == 'SUGGESTION' %}bg-info{% else %}bg-secondary{% endif %}">
+                                        {{ log.action_type }}
+                                    </span>
+                                </td>
+                                <td>{{ log.total_tokens }}</td>
+                                <td>{{ log.latency_ms }}ms</td>
+                                <td class="text-muted">{{ log.created_at|timesince }} ago</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">No AI interactions recorded yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Agent Feedback History -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-thumbs-up text-success"></i>
+                    <h6 class="fw-bold mb-0">Agent Feedback</h6>
+                </div>
+                <div class="small">
+                    <span class="badge bg-success-subtle text-success me-1"><i class="fa-solid fa-thumbs-up me-1"></i>{{ positive_feedback }}</span>
+                    <span class="badge bg-danger-subtle text-danger me-1"><i class="fa-solid fa-thumbs-down me-1"></i>{{ negative_feedback }}</span>
+                    <span class="badge bg-warning-subtle text-warning"><i class="fa-solid fa-pen me-1"></i>{{ edited_feedback }}</span>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: .8rem;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Agent</th>
+                                <th>Rating</th>
+                                <th>Notes / Edits</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for fb in recent_feedback %}
+                            <tr>
+                                <td>{{ fb.user.get_full_name|default:fb.user.email|default:"Agent" }}</td>
+                                <td>
+                                    <span class="badge {% if fb.rating == 'HELPFUL' %}bg-success{% elif fb.rating == 'UNHELPFUL' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                        {{ fb.get_rating_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if fb.edited_reply %}
+                                        <span class="text-truncate d-inline-block text-muted" style="max-width: 140px;">Edit: {{ fb.edited_reply }}</span>
+                                    {% elif fb.comments %}
+                                        <span class="text-truncate d-inline-block text-muted" style="max-width: 140px;">{{ fb.comments }}</span>
+                                    {% else %}
+                                        <span class="text-muted">—</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-muted">{{ fb.created_at|timesince }} ago</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center text-muted py-3">No agent feedback recorded yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        {% if failed_logs %}
+        <!-- Failed Requests Diagnostics -->
+        <div class="card border-0 shadow-sm mb-4 border-start border-danger border-3">
+            <div class="card-header bg-white py-3 border-bottom d-flex align-items-center gap-2">
+                <i class="fa-solid fa-circle-exclamation text-danger"></i>
+                <h6 class="fw-bold mb-0 text-danger">Recent AI Provider Errors</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: .75rem;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Action</th>
+                                <th>Error Reason</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for fl in failed_logs %}
+                            <tr>
+                                <td><span class="badge bg-secondary">{{ fl.get_action_type_display }}</span></td>
+                                <td class="text-danger font-monospace">{{ fl.error_message|truncatechars:80 }}</td>
+                                <td class="text-muted">{{ fl.created_at|timesince }} ago</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const runBtn = document.getElementById('runSimulatorBtn');
+    const input = document.getElementById('simulatorInput');
+    const resultBox = document.getElementById('simulatorResultBox');
+    const intentBadge = document.getElementById('simIntentBadge');
+    const sentimentBadge = document.getElementById('simSentimentBadge');
+    const langBadge = document.getElementById('simLangBadge');
+    const replyText = document.getElementById('simReplyText');
+    const confSpan = document.getElementById('simConfidenceSpan');
+    const latencySpan = document.getElementById('simLatencySpan');
+
+    if (runBtn) {
+        runBtn.addEventListener('click', function() {
+            const text = input.value.trim();
+            if (!text) {
+                alert('Please enter a sample message to test.');
+                return;
+            }
+
+            runBtn.disabled = true;
+            runBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Analyzing...';
+
+            const formData = new FormData();
+            formData.append('test_message', text);
+
+            fetch("{% url 'api_ai_test_preview' %}", {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                runBtn.disabled = false;
+                runBtn.innerHTML = '<i class="fa-solid fa-play me-1"></i>Run AI Test';
+
+                if (data.error) {
+                    alert('Simulation error: ' + data.error);
+                    return;
+                }
+
+                resultBox.classList.remove('d-none');
+                intentBadge.textContent = data.intent + ' (' + Math.round(data.intent_confidence * 100) + '%)';
+                
+                // Sentiment coloring
+                sentimentBadge.textContent = data.sentiment;
+                sentimentBadge.className = 'badge ' + (
+                    data.sentiment === 'URGENT' ? 'bg-danger' :
+                    data.sentiment === 'NEGATIVE' ? 'bg-warning text-dark' :
+                    data.sentiment === 'POSITIVE' ? 'bg-success' : 'bg-secondary'
+                );
+
+                langBadge.textContent = 'Lang: ' + data.language.toUpperCase();
+                replyText.textContent = data.reply;
+                confSpan.textContent = 'Confidence: ' + Math.round(data.confidence_score * 100) + '%';
+                latencySpan.textContent = 'Latency: ' + data.latency_ms + 'ms';
+            })
+            .catch(err => {
+                runBtn.disabled = false;
+                runBtn.innerHTML = '<i class="fa-solid fa-play me-1"></i>Run AI Test';
+                alert('Request failed: ' + err);
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

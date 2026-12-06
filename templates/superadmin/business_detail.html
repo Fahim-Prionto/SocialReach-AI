@@ -1,0 +1,191 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{{ business.name }} — Super Admin | SocialReach AI{% endblock %}
+{% block page_title %}Organization Review{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'superadmin_businesses' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="fa-solid fa-arrow-left me-1"></i>Back to List
+</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4">
+    <!-- Left: Business Info -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-start mb-4">
+                <div>
+                    <h4 class="fw-bold mb-1">{{ business.name }}</h4>
+                    <span class="text-muted small">Slug: <code>{{ business.slug }}</code></span>
+                </div>
+                <div>
+                    {% if business.status == 'PENDING' %}
+                        <span class="badge-status badge-pending"><i class="fa-solid fa-clock"></i> Pending Review</span>
+                    {% elif business.status == 'APPROVED' %}
+                        <span class="badge-status badge-approved"><i class="fa-solid fa-check"></i> Approved & Active</span>
+                    {% elif business.status == 'REJECTED' %}
+                        <span class="badge-status badge-rejected"><i class="fa-solid fa-xmark"></i> Rejected</span>
+                    {% else %}
+                        <span class="badge-status badge-suspended"><i class="fa-solid fa-pause"></i> Suspended</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="text-muted small fw-semibold">Business Email</label>
+                    <p class="mb-0 fw-semibold">{{ business.email }}</p>
+                </div>
+                <div class="col-md-6">
+                    <label class="text-muted small fw-semibold">Phone Number</label>
+                    <p class="mb-0">{{ business.phone_number|default:"Not provided" }}</p>
+                </div>
+                <div class="col-md-6">
+                    <label class="text-muted small fw-semibold">Website</label>
+                    <p class="mb-0">
+                        {% if business.website %}
+                            <a href="{{ business.website }}" target="_blank" rel="noopener">{{ business.website }}</a>
+                        {% else %}
+                            <span class="text-muted">Not provided</span>
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="col-md-6">
+                    <label class="text-muted small fw-semibold">Registered Date</label>
+                    <p class="mb-0">{{ business.created_at|date:"M d, Y H:i" }} UTC</p>
+                </div>
+                <div class="col-12">
+                    <label class="text-muted small fw-semibold">Address</label>
+                    <p class="mb-0">{{ business.address|default:"Not provided" }}</p>
+                </div>
+                <div class="col-12">
+                    <label class="text-muted small fw-semibold">Description</label>
+                    <p class="mb-0 text-muted">{{ business.description|default:"No description provided." }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Memberships -->
+        <div class="card border-0 shadow-sm p-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-users me-2 text-primary"></i>Memberships ({{ memberships.count }})</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Joined</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in memberships %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ m.user.get_full_name }}</div>
+                                <div class="small text-muted">{{ m.user.email }}</div>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">{{ m.get_role_display }}</span></td>
+                            <td>
+                                {% if m.status == 'ACTIVE' %}
+                                    <span class="text-success small fw-semibold"><i class="fa-solid fa-circle-check"></i> Active</span>
+                                {% else %}
+                                    <span class="text-muted small">{{ m.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">{{ m.created_at|date:"M d, Y" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center py-3 text-muted">No memberships recorded.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Owner Info & Approval Actions -->
+    <div class="col-lg-4">
+        <!-- Owner Card -->
+        <div class="card border-0 shadow-sm p-4 mb-4">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-user-shield me-2 text-primary"></i>Owner Account</h6>
+            <div class="mb-2">
+                <div class="fw-semibold">{{ business.owner.get_full_name }}</div>
+                <div class="small text-muted">{{ business.owner.email }}</div>
+            </div>
+            <div class="small text-muted mb-2">
+                <div>Email verified: 
+                    {% if business.owner.is_email_verified %}
+                        <span class="text-success fw-semibold"><i class="fa-solid fa-check"></i> Yes</span>
+                    {% else %}
+                        <span class="text-warning fw-semibold"><i class="fa-solid fa-clock"></i> No</span>
+                    {% endif %}
+                </div>
+                <div>Account active: 
+                    {% if business.owner.is_active %}
+                        <span class="text-success fw-semibold"><i class="fa-solid fa-check"></i> Yes</span>
+                    {% else %}
+                        <span class="text-danger fw-semibold"><i class="fa-solid fa-xmark"></i> No</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Super Admin Actions Panel -->
+        <div class="card border-0 shadow-sm p-4">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-bolt me-2 text-warning"></i>Workflow Actions</h6>
+            <p class="small text-muted mb-3">All state transitions notify the business owner automatically via email.</p>
+
+            <div class="d-flex flex-column gap-2">
+                {% if business.status != 'APPROVED' %}
+                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="approve">
+                    <button type="submit" class="btn btn-success w-100 py-2 d-flex align-items-center justify-content-center gap-2">
+                        <i class="fa-solid fa-check"></i>
+                        <span>Approve Business</span>
+                    </button>
+                </form>
+                {% endif %}
+
+                {% if business.status == 'APPROVED' %}
+                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="suspend">
+                    <button type="submit" class="btn btn-warning w-100 py-2 d-flex align-items-center justify-content-center gap-2 text-dark">
+                        <i class="fa-solid fa-pause"></i>
+                        <span>Suspend Business</span>
+                    </button>
+                </form>
+                {% endif %}
+
+                {% if business.status == 'SUSPENDED' %}
+                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reactivate">
+                    <button type="submit" class="btn btn-info w-100 py-2 d-flex align-items-center justify-content-center gap-2 text-white">
+                        <i class="fa-solid fa-play"></i>
+                        <span>Reactivate Business</span>
+                    </button>
+                </form>
+                {% endif %}
+
+                {% if business.status != 'REJECTED' %}
+                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post" onsubmit="return confirm('Are you sure you want to reject this business?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reject">
+                    <button type="submit" class="btn btn-outline-danger w-100 py-2 d-flex align-items-center justify-content-center gap-2">
+                        <i class="fa-solid fa-xmark"></i>
+                        <span>Reject Business</span>
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

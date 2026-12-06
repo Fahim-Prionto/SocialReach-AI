@@ -1,0 +1,71 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Products & Services — SocialReach AI{% endblock %}
+{% block page_title %}Products & Services Catalog{% endblock %}
+{% block breadcrumb_item %}Products & Services{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'crm_product_export' %}" class="btn btn-outline-secondary btn-sm shadow-sm"><i class="fa-solid fa-file-csv me-1"></i>Export</a>
+    <a href="{% url 'crm_product_create' %}" class="btn btn-primary btn-sm shadow-sm"><i class="fa-solid fa-plus me-1"></i>Add Product / Service</a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="card border-0 shadow-sm p-3 mb-4">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-5">
+            <input type="text" name="q" class="form-control form-control-sm" placeholder="Search by name, SKU, or category..." value="{{ q }}">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fa-solid fa-magnifying-glass me-1"></i>Search</button>
+        </div>
+    </form>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th>Item Name</th>
+                    <th>Type</th>
+                    <th>SKU / Code</th>
+                    <th>Category</th>
+                    <th>Unit Price</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="small">
+                {% for p in products %}
+                <tr>
+                    <td class="fw-bold text-dark">{{ p.name }}</td>
+                    <td>
+                        {% if p.item_type == 'PRODUCT' %}<span class="badge bg-primary-subtle text-primary border"><i class="fa-solid fa-box me-1"></i>Product</span>
+                        {% else %}<span class="badge bg-info-subtle text-info border"><i class="fa-solid fa-handshake me-1"></i>Service</span>{% endif %}
+                    </td>
+                    <td><code>{{ p.sku|default:"—" }}</code></td>
+                    <td>{{ p.category|default:"General" }}</td>
+                    <td class="fw-bold text-dark">{{ crm_settings.currency_symbol }} {{ p.unit_price }}</td>
+                    <td>
+                        {% if p.is_active %}<span class="badge bg-success">Active</span>
+                        {% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <a href="{% url 'crm_product_edit' p.pk %}" class="btn btn-light"><i class="fa-solid fa-pen-to-square"></i></a>
+                            <form method="post" action="{% url 'crm_product_delete' p.pk %}" class="d-inline" onsubmit="return confirm('Delete this item?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-light text-danger"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No products or services found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

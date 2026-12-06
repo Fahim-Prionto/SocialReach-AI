@@ -1,0 +1,474 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Social Media Integrations — SocialReach AI{% endblock %}
+{% block page_title %}Social Media Integrations Center{% endblock %}
+{% block breadcrumb_item %}Integrations{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .int-hero {
+    background: linear-gradient(135deg, #0f172a 0%, #312e81 60%, #4f46e5 100%);
+    border-radius: 18px;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+  }
+  .int-hero::after {
+    content: '';
+    position: absolute;
+    right: -40px;
+    top: -40px;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.14), transparent 70%);
+    pointer-events: none;
+  }
+  .int-stat-chip {
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(8px);
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: .82rem;
+  }
+  .int-filter-bar {
+    background: #fff;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    padding: 10px 14px;
+  }
+  .int-tab-btn {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: .84rem;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    transition: all .18s ease;
+  }
+  .int-tab-btn:hover { color: #0f172a; background: #f1f5f9; }
+  .int-tab-btn.active {
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+  }
+  .int-card {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 18px;
+    background: #fff;
+    transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+    overflow: hidden;
+  }
+  .int-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.1) !important;
+    border-color: rgba(79, 70, 229, 0.25);
+  }
+  .int-accent-bar { height: 4px; width: 100%; }
+  .int-pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+    display: inline-block;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+    animation: intPulse 1.8s infinite;
+  }
+  @keyframes intPulse {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+    70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  }
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <!-- Hero Banner -->
+    <div class="int-hero p-4 mb-4 shadow-sm">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 position-relative">
+            <div>
+                <span class="badge bg-white bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill small">
+                    <i class="fa-solid fa-shield-halved me-1"></i>Official Meta Graph API v22.0
+                </span>
+                <h3 class="fw-bold mb-1">Social Media &amp; Messaging Integrations</h3>
+                <p class="mb-0 text-white-50 small">
+                    Connect and manage your business accounts across WhatsApp, Facebook Pages, Messenger, and Instagram.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <div class="int-stat-chip">
+                    <span class="text-white-50 me-1">WhatsApp:</span><strong>{{ wa_count }}</strong>
+                </div>
+                <div class="int-stat-chip">
+                    <span class="text-white-50 me-1">Facebook:</span><strong>{{ fb_count }}</strong>
+                </div>
+                <div class="int-stat-chip">
+                    <span class="text-white-50 me-1">Instagram:</span><strong>{{ ig_count }}</strong>
+                </div>
+                <a href="{% url 'connected_accounts' %}" class="btn btn-light btn-sm fw-semibold px-3 py-2 rounded-3 text-nowrap">
+                    <i class="fa-solid fa-list-check me-1"></i>Manage Connected Accounts
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interactive Filter & Search Bar -->
+    <div class="int-filter-bar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 shadow-sm">
+        <div class="d-flex flex-wrap gap-1" id="intFilterTabs">
+            <button type="button" class="int-tab-btn active" data-filter="all">All Channels (6)</button>
+            <button type="button" class="int-tab-btn" data-filter="connected">Connected Only</button>
+            <button type="button" class="int-tab-btn" data-filter="available">Available</button>
+            <button type="button" class="int-tab-btn" data-filter="soon">Coming Soon</button>
+        </div>
+        <div class="input-group input-group-sm" style="max-width:260px;">
+            <span class="input-group-text bg-light border-end-0 text-muted"><i class="fa-solid fa-magnifying-glass"></i></span>
+            <input type="text" id="intSearchInput" class="form-control bg-light border-start-0" placeholder="Filter integrations…">
+        </div>
+    </div>
+
+    <!-- Integrations Grid -->
+    <div class="row g-4" id="integrationsGrid">
+
+        <!-- 1. WhatsApp Business Cloud API -->
+        <div class="col-md-6 col-xl-4 int-item" data-status="{% if wa_count > 0 %}connected{% else %}available{% endif %}" data-name="whatsapp business meta cloud api">
+            <div class="card int-card shadow-sm h-100">
+                <div class="int-accent-bar" style="background:#25D366;"></div>
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
+                             style="width: 52px; height: 52px; background: linear-gradient(135deg, #25D366, #128C7E); color: #fff;">
+                            <i class="fa-brands fa-whatsapp fa-xl"></i>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <h5 class="fw-bold mb-0 text-truncate">WhatsApp Business</h5>
+                                {% if wa_count > 0 %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle text-nowrap">
+                                        <span class="int-pulse me-1"></span>Active ({{ wa_count }})
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-light text-secondary border text-nowrap">Not Connected</span>
+                                {% endif %}
+                            </div>
+                            <span class="small text-muted">Official Meta Cloud API</span>
+                        </div>
+                    </div>
+
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        Connect official WhatsApp Business numbers. Broadcast messages, handle customer inquiries, and automate conversations via the Unified Inbox.
+                    </p>
+
+                    <div class="bg-light rounded-3 p-2 px-3 small mb-3 border">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Connected lines:</span>
+                            <span class="fw-semibold">{{ wa_count }} active</span>
+                        </div>
+                        {% if wa_last_verified %}
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Last verified:</span>
+                            <span class="text-truncate">{{ wa_last_verified|date:"M d, H:i" }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-2 mt-auto">
+                        {% if user_can_manage %}
+                            <a href="{% url 'whatsapp_connect' %}" class="btn btn-sm btn-success flex-grow-1 fw-semibold text-nowrap rounded-3">
+                                <i class="fa-solid fa-plus me-1"></i>Connect Number
+                            </a>
+                        {% endif %}
+                        <a href="{% url 'whatsapp_integration' %}" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0 rounded-3">
+                            Manage
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Facebook Pages -->
+        <div class="col-md-6 col-xl-4 int-item" data-status="{% if fb_count > 0 %}connected{% else %}available{% endif %}" data-name="facebook pages meta login publishing">
+            <div class="card int-card shadow-sm h-100">
+                <div class="int-accent-bar" style="background:#1877F2;"></div>
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
+                             style="width: 52px; height: 52px; background: linear-gradient(135deg, #1877F2, #0d47a1); color: #fff;">
+                            <i class="fa-brands fa-facebook-f fa-xl"></i>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <h5 class="fw-bold mb-0 text-truncate">Facebook Pages</h5>
+                                {% if fb_count > 0 %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle text-nowrap">
+                                        <span class="int-pulse me-1"></span>Active ({{ fb_count }})
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-light text-secondary border text-nowrap">Not Connected</span>
+                                {% endif %}
+                            </div>
+                            <span class="small text-muted">Meta Facebook Login</span>
+                        </div>
+                    </div>
+
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        Authorize and manage Facebook Business Pages. Synchronize Page identity, view engagement, and publish scheduled social content.
+                    </p>
+
+                    <div class="bg-light rounded-3 p-2 px-3 small mb-3 border">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Connected Pages:</span>
+                            <span class="fw-semibold">{{ fb_count }} active</span>
+                        </div>
+                        {% if fb_last_verified %}
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Last verified:</span>
+                            <span class="text-truncate">{{ fb_last_verified|date:"M d, H:i" }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-2 mt-auto">
+                        {% if user_can_manage %}
+                            <a href="{% url 'facebook_connect' %}" class="btn btn-sm btn-primary flex-grow-1 fw-semibold text-nowrap rounded-3">
+                                <i class="fa-brands fa-facebook-f me-1"></i>Connect Page
+                            </a>
+                        {% endif %}
+                        <a href="{% url 'connected_accounts' %}?platform=FACEBOOK" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0 rounded-3">
+                            Manage
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Facebook Messenger -->
+        <div class="col-md-6 col-xl-4 int-item" data-status="{% if fb_count > 0 %}connected{% else %}available{% endif %}" data-name="fb messenger platform api inbox">
+            <div class="card int-card shadow-sm h-100">
+                <div class="int-accent-bar" style="background:linear-gradient(90deg,#00B2FF,#006AFF);"></div>
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
+                             style="width: 52px; height: 52px; background: linear-gradient(135deg, #00B2FF 0%, #006AFF 100%); color: #fff;">
+                            <i class="fa-brands fa-facebook-messenger fa-xl"></i>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <h5 class="fw-bold mb-0 text-truncate">FB Messenger</h5>
+                                {% if fb_count > 0 %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle text-nowrap">
+                                        <span class="int-pulse me-1"></span>Enabled ({{ fb_count }})
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-light text-secondary border text-nowrap">Not Connected</span>
+                                {% endif %}
+                            </div>
+                            <span class="small text-muted">Messenger Platform API</span>
+                        </div>
+                    </div>
+
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        Receive inbound customer messages from your Facebook Pages directly in the Unified Inbox. Send replies within the official 24-hour window.
+                    </p>
+
+                    <div class="bg-light rounded-3 p-2 px-3 small mb-3 border">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Active Inboxes:</span>
+                            <span class="fw-semibold">{{ fb_count }} page(s)</span>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Messaging Window:</span>
+                            <span class="fw-semibold text-primary">24 Hours Standard</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-auto">
+                        {% if user_can_manage %}
+                            <a href="{% url 'facebook_connect' %}" class="btn btn-sm btn-info text-white flex-grow-1 fw-semibold text-nowrap rounded-3">
+                                <i class="fa-solid fa-plug me-1"></i>Authorize Messenger
+                            </a>
+                        {% endif %}
+                        <a href="{% url 'unified_inbox' %}" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0 rounded-3">
+                            Open Inbox
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Instagram Professional Accounts -->
+        <div class="col-md-6 col-xl-4 int-item" data-status="{% if ig_count > 0 %}connected{% else %}available{% endif %}" data-name="instagram professional creator dm reels publishing">
+            <div class="card int-card shadow-sm h-100">
+                <div class="int-accent-bar" style="background:linear-gradient(90deg,#f59e0b,#ec4899,#6366f1);"></div>
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm"
+                             style="width: 52px; height: 52px; background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%); color: #fff;">
+                            <i class="fa-brands fa-instagram fa-xl"></i>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <h5 class="fw-bold mb-0 text-truncate">Instagram</h5>
+                                {% if ig_count > 0 %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle text-nowrap">
+                                        <span class="int-pulse me-1"></span>Active ({{ ig_count }})
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-light text-secondary border text-nowrap">Not Connected</span>
+                                {% endif %}
+                            </div>
+                            <span class="small text-muted">Instagram Professional API</span>
+                        </div>
+                    </div>
+
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        Connect Instagram Business and Creator accounts. Receive direct messages in the Unified Inbox and publish Reels, Carousels, and Photos.
+                    </p>
+
+                    <div class="bg-light rounded-3 p-2 px-3 small mb-3 border">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="text-muted">Connected accounts:</span>
+                            <span class="fw-semibold">{{ ig_count }} active</span>
+                        </div>
+                        {% if ig_last_verified %}
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">Last verified:</span>
+                            <span class="text-truncate">{{ ig_last_verified|date:"M d, H:i" }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-2 mt-auto">
+                        {% if user_can_manage %}
+                            <div class="btn-group flex-grow-1">
+                                <button type="button" class="btn btn-sm text-white dropdown-toggle flex-grow-1 fw-semibold text-nowrap rounded-3"
+                                        style="background: linear-gradient(135deg, #E1306C, #C13584); border: none;"
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="fa-brands fa-instagram me-1"></i>Connect Instagram
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow">
+                                    <li><h6 class="dropdown-header text-uppercase small fw-bold">Select Authorization Method</h6></li>
+                                    <li>
+                                        <a class="dropdown-item py-2" href="{% url 'instagram_login_connect' %}">
+                                            <div class="fw-semibold"><i class="fa-brands fa-instagram text-danger me-2"></i>Instagram Login (Recommended)</div>
+                                            <div class="text-muted small">Direct Instagram credentials via api.instagram.com</div>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <a class="dropdown-item py-2" href="{% url 'instagram_connect' %}">
+                                            <div class="fw-semibold"><i class="fa-brands fa-facebook text-primary me-2"></i>Facebook Login</div>
+                                            <div class="text-muted small">Via connected Facebook Page &amp; Business Account</div>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        {% endif %}
+                        <a href="{% url 'connected_accounts' %}?platform=INSTAGRAM" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0 rounded-3">
+                            Manage
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Telegram (Coming Soon) -->
+        <div class="col-md-6 col-xl-4 int-item" data-status="soon" data-name="telegram bot api">
+            <div class="card int-card shadow-sm h-100 bg-light bg-opacity-75">
+                <div class="int-accent-bar" style="background:#229ED9;"></div>
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                             style="width: 52px; height: 52px; background: #229ED9; color: #fff;">
+                            <i class="fa-brands fa-telegram fa-xl"></i>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <h5 class="fw-bold mb-0 text-truncate">Telegram Bot</h5>
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle text-nowrap">Coming Soon</span>
+                            </div>
+                            <span class="small text-muted">Telegram Bot API</span>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        Connect Telegram Bots to support customers via secure Telegram channels with automated AI workflows.
+                    </p>
+                    <div class="mt-auto">
+                        <button class="btn btn-sm btn-outline-secondary w-100 rounded-3" disabled>
+                            <i class="fa-solid fa-clock me-1"></i>In Development
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 6. Website Live Chat (Coming Soon) -->
+        <div class="col-md-6 col-xl-4 int-item" data-status="soon" data-name="website live chat embeddable widget">
+            <div class="card int-card shadow-sm h-100 bg-light bg-opacity-75">
+                <div class="int-accent-bar" style="background:#0f172a;"></div>
+                <div class="card-body p-4 d-flex flex-column">
+                    <div class="d-flex align-items-start gap-3 mb-3">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0 bg-dark text-white"
+                             style="width: 52px; height: 52px;">
+                            <i class="fa-solid fa-comments fa-xl"></i>
+                        </div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <h5 class="fw-bold mb-0 text-truncate">Website Live Chat</h5>
+                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle text-nowrap">Coming Soon</span>
+                            </div>
+                            <span class="small text-muted">Embeddable Widget</span>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-3 flex-grow-1">
+                        Embed an intelligent chat widget onto your website with customizable branding, AI lead capture, and live escalation.
+                    </p>
+                    <div class="mt-auto">
+                        <button class="btn btn-sm btn-outline-secondary w-100 rounded-3" disabled>
+                            <i class="fa-solid fa-clock me-1"></i>In Development
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block dashboard_js %}
+<script>
+(function () {
+    let activeFilter = 'all';
+    let searchTerm = '';
+
+    function applyIntegrationFilter() {
+        document.querySelectorAll('.int-item').forEach(card => {
+            const st = card.dataset.status || '';
+            const nm = (card.dataset.name || '').toLowerCase();
+            const matchTab = activeFilter === 'all' || st === activeFilter;
+            const matchSearch = !searchTerm || nm.includes(searchTerm);
+            card.style.display = (matchTab && matchSearch) ? '' : 'none';
+        });
+    }
+
+    document.querySelectorAll('#intFilterTabs .int-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#intFilterTabs .int-tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            activeFilter = btn.dataset.filter;
+            applyIntegrationFilter();
+        });
+    });
+
+    document.getElementById('intSearchInput')?.addEventListener('input', (e) => {
+        searchTerm = e.target.value.trim().toLowerCase();
+        applyIntegrationFilter();
+    });
+})();
+</script>
+{% endblock %}

@@ -2,4 +2,4 @@ from django.apps import AppConfig
 
 
 class UnifiedInboxConfig(AppConfig):
-    name = 'unified_inbox'
+    name = 'apps.unified_inbox'

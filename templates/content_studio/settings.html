@@ -1,0 +1,63 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Content Studio Settings — {{ business.name }}{% endblock %}
+{% block page_title %}Content Studio Governance &amp; Categories{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="settings" %}
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0">Approval &amp; Publishing Policy</h6>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="form-check form-switch mb-3">
+                            {{ form.require_approval }}
+                            <label class="form-check-label fw-semibold" for="{{ form.require_approval.id_for_label }}">
+                                Require Approval Before Scheduling or Publishing
+                            </label>
+                            <div class="small text-muted">When enabled, posts cannot be scheduled or published until approved.</div>
+                        </div>
+                        <div class="form-check form-switch mb-3">
+                            {{ form.require_separation_of_duties }}
+                            <label class="form-check-label fw-semibold" for="{{ form.require_separation_of_duties.id_for_label }}">
+                                Enforce Separation of Duties (Author Cannot Self-Approve)
+                            </label>
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold small">Default Publishing Timezone</label>
+                            {{ form.default_timezone }}
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Save Governance Settings</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0">Content Categories</h6>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{% url 'content_studio_category_create' %}" class="row g-2 mb-3">
+                        {% csrf_token %}
+                        <div class="col-md-6">{{ category_form.name }}</div>
+                        <div class="col-md-3">{{ category_form.color }}</div>
+                        <div class="col-md-3"><button type="submit" class="btn btn-sm btn-outline-primary w-100">Add</button></div>
+                    </form>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for cat in categories %}
+                        <span class="badge p-2" style="background-color: {{ cat.color }};">{{ cat.name }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{% if is_edit %}Edit Service{% else %}Add Service{% endif %} — SocialReach AI{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Service{% else %}Add Service{% endif %}{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0" style="max-width: 800px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">{% if is_edit %}Edit Service{% else %}Add Service Offering{% endif %}</h4>
+            <p class="text-muted mb-0">Changes are vectorized and updated in the knowledge base.</p>
+        </div>
+        <a href="{% url 'kb_services' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to Services
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+        <form method="post">
+            {% csrf_token %}
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Service Name <span class="text-danger">*</span></label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors }}</div>{% endif %}
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-5">
+                    <label class="form-label fw-semibold">Price</label>
+                    {{ form.price }}
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Currency</label>
+                    {{ form.currency }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Duration (Minutes)</label>
+                    {{ form.duration_minutes }}
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Description & Deliverables</label>
+                {{ form.content }}
+                {% if form.content.errors %}<div class="text-danger small mt-1">{{ form.content.errors }}</div>{% endif %}
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold">Booking Terms & Conditions</label>
+                {{ form.service_terms }}
+                {% if form.service_terms.errors %}<div class="text-danger small mt-1">{{ form.service_terms.errors }}</div>{% endif %}
+            </div>
+
+            <div class="mb-4">
+                <div class="form-check form-switch">
+                    {{ form.is_active }}
+                    <label class="form-check-label fw-semibold ms-2" for="{{ form.is_active.id_for_label }}">Active for AI Retrieval</label>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                <a href="{% url 'kb_services' %}" class="btn btn-light border">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-floppy-disk me-1"></i>{% if is_edit %}Update & Re-index{% else %}Save & Index{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

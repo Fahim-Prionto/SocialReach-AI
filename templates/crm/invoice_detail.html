@@ -1,0 +1,42 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Invoice {{ invoice.invoice_number }} — SocialReach AI{% endblock %}
+{% block page_title %}{{ invoice.invoice_number }}{% endblock %}
+{% block breadcrumb_item %}Invoice Detail{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'crm_invoice_pdf' invoice.pk %}" target="_blank" class="btn btn-outline-secondary btn-sm shadow-sm"><i class="fa-solid fa-print me-1"></i>Print / PDF</a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="card border-0 shadow-sm p-4">
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h5 class="fw-bold mb-1">{{ invoice.invoice_number }}</h5>
+            <span class="text-muted small">Customer: <strong>{{ invoice.customer.name }}</strong> &bull; Due: {{ invoice.due_date }}</span>
+        </div>
+        <span class="badge fs-6 {% if invoice.status == 'PAID' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ invoice.get_status_display }}</span>
+    </div>
+    <div class="table-responsive mb-4">
+        <table class="table table-sm table-bordered">
+            <thead class="table-light small"><tr><th>Description</th><th class="text-center">Qty</th><th class="text-end">Unit Price</th><th class="text-end">Total</th></tr></thead>
+            <tbody class="small">
+                {% for itm in items %}
+                <tr>
+                    <td>{{ itm.description }}</td>
+                    <td class="text-center">{{ itm.quantity }}</td>
+                    <td class="text-end">{{ crm_settings.currency_symbol }} {{ itm.unit_price }}</td>
+                    <td class="text-end fw-bold">{{ crm_settings.currency_symbol }} {{ itm.subtotal }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="small fw-bold">
+                <tr><td colspan="3" class="text-end">Total Amount:</td><td class="text-end text-primary fs-6">{{ crm_settings.currency_symbol }} {{ invoice.total_amount }}</td></tr>
+                <tr><td colspan="3" class="text-end text-success">Total Paid:</td><td class="text-end text-success fs-6">{{ crm_settings.currency_symbol }} {{ invoice.paid_amount }}</td></tr>
+                <tr><td colspan="3" class="text-end text-danger">Balance Due:</td><td class="text-end text-danger fs-6">{{ crm_settings.currency_symbol }} {{ invoice.due_amount }}</td></tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endblock %}

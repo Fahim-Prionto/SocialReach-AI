@@ -1,0 +1,323 @@
+"""
+DRF API views for the Unified Inbox.
+All views enforce tenant isolation via request.current_business.
+"""
+from __future__ import annotations
+
+import logging
+
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.unified_inbox.api.serializers import (
+    ConversationDetailSerializer,
+    ConversationListSerializer,
+    MessageSerializer,
+)
+from apps.unified_inbox.models import Conversation, Message
+from apps.integrations.models import ChannelConnection
+from apps.whatsapp.services.message_service import WhatsAppMessageService
+from apps.integrations.services.messenger_service import MessengerService
+from apps.integrations.services.instagram_service import InstagramService
+
+logger = logging.getLogger(__name__)
+
+
+def _get_business(request):
+    """Return the current business from the tenant middleware."""
+    return getattr(request, 'current_business', None)
+
+
+class ConversationListView(APIView):
+    """GET /business/inbox/api/conversations/"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        business = _get_business(request)
+        if not business:
+            return Response({'detail': 'No business selected.'}, status=400)
+
+        qs = Conversation.objects.filter(
+            business=business,
+            is_archived=False,
+        ).select_related('contact', 'assigned_to', 'channel_connection').order_by(
+            '-last_message_at', '-created_at'
+        )
+
+        # Filters
+        status_filter = request.query_params.get('status')
+        channel_filter = request.query_params.get('channel')
+        assigned_filter = request.query_params.get('assigned_to')
+        search = request.query_params.get('search', '').strip()
+
+        if status_filter:
+            qs = qs.filter(status=status_filter.upper())
+        if channel_filter:
+            qs = qs.filter(channel_type=channel_filter.upper())
+        if assigned_filter == 'me':
+            qs = qs.filter(assigned_to=request.user)
+        elif assigned_filter == 'unassigned':
+            qs = qs.filter(assigned_to__isnull=True)
+        if search:
+            qs = qs.filter(contact__full_name__icontains=search)
+
+        serializer = ConversationListSerializer(qs[:100], many=True)
+        return Response(serializer.data)
+
+
+class ConversationDetailView(APIView):
+    """GET /business/inbox/api/conversations/<id>/"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(
+            Conversation,
+            pk=conversation_id,
+            business=business,
+        )
+        serializer = ConversationDetailSerializer(conv)
+        return Response(serializer.data)
+
+
+class MessageListView(APIView):
+    """GET /business/inbox/api/conversations/<id>/messages/"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+
+        # Mark as read (reset unread count)
+        Conversation.objects.filter(pk=conv.pk).update(unread_count=0)
+
+        messages_qs = (
+            Message.objects
+            .filter(conversation=conv)
+            .select_related('sender_user', 'sender_contact')
+            .order_by('created_at')
+        )
+        serializer = MessageSerializer(messages_qs, many=True)
+        return Response(serializer.data)
+
+
+class SendMessageView(APIView):
+    """POST /business/inbox/api/conversations/<id>/send/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+
+        text = request.data.get('text', '').strip()
+        is_note = request.data.get('is_internal_note', False)
+
+        if not text:
+            return Response({'detail': 'Message text is required.'}, status=400)
+
+        if is_note:
+            # Internal note — save only, never sent to customer
+            msg = Message.objects.create(
+                business=business,
+                conversation=conv,
+                sender_type=Message.SenderType.TEAM_MEMBER,
+                sender_user=request.user,
+                direction=Message.Direction.OUTBOUND,
+                message_type=Message.MessageType.TEXT,
+                text_content=text,
+                delivery_status=Message.DeliveryStatus.SENT,
+                is_internal_note=True,
+            )
+            return Response(MessageSerializer(msg).data, status=201)
+
+        try:
+            if conv.channel_type == ChannelConnection.ChannelType.WHATSAPP:
+                msg = WhatsAppMessageService.send_text_message(
+                    conversation=conv,
+                    text=text,
+                    sender_user=request.user,
+                )
+            elif conv.channel_type == ChannelConnection.ChannelType.FACEBOOK:
+                msg = MessengerService.send_text_message(
+                    conversation=conv,
+                    text=text,
+                    sender_user=request.user,
+                )
+            elif conv.channel_type == ChannelConnection.ChannelType.INSTAGRAM:
+                msg = InstagramService.send_text_message(
+                    conversation=conv,
+                    text=text,
+                    sender_user=request.user,
+                )
+            else:
+                return Response({'detail': f'Sending is not supported for channel {conv.channel_type}.'}, status=400)
+
+            return Response(MessageSerializer(msg).data, status=201)
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=400)
+        except Exception as exc:
+            logger.error("Send message error (conv #%d, channel %s): %s", conversation_id, conv.channel_type, exc)
+            return Response({'detail': 'Failed to send message. Please try again.'}, status=500)
+
+
+class AssignConversationView(APIView):
+    """POST /business/inbox/api/conversations/<id>/assign/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        user_id = request.data.get('user_id')
+        if user_id:
+            from apps.accounts.models import User
+            try:
+                user = User.objects.get(pk=user_id)
+                conv.assigned_to = user
+            except User.DoesNotExist:
+                return Response({'detail': 'User not found.'}, status=404)
+        else:
+            conv.assigned_to = None
+        conv.save(update_fields=['assigned_to', 'updated_at'])
+        return Response({'assigned_to': user_id})
+
+
+class UpdateStatusView(APIView):
+    """POST /business/inbox/api/conversations/<id>/status/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        new_status = request.data.get('status', '').upper()
+        valid = [s.value for s in Conversation.Status]
+        if new_status not in valid:
+            return Response({'detail': f'Invalid status. Choose from: {valid}'}, status=400)
+        conv.status = new_status
+        conv.save(update_fields=['status', 'updated_at'])
+        return Response({'status': conv.status})
+
+
+class UpdatePriorityView(APIView):
+    """POST /business/inbox/api/conversations/<id>/priority/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        new_priority = request.data.get('priority', '').upper()
+        valid = [p.value for p in Conversation.Priority]
+        if new_priority not in valid:
+            return Response({'detail': f'Invalid priority. Choose from: {valid}'}, status=400)
+        conv.priority = new_priority
+        conv.save(update_fields=['priority', 'updated_at'])
+        return Response({'priority': conv.priority})
+
+
+# ─── AI Intelligence Engine API Views ────────────────────────────────────────
+
+class ConversationAIStateView(APIView):
+    """GET /business/inbox/api/conversations/<id>/ai/"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        from apps.ai_assistant.models import AIConversationState, BusinessAISettings
+        ai_settings = BusinessAISettings.get_for_business(business)
+        ai_state, _ = AIConversationState.objects.get_or_create(
+            conversation=conv,
+            defaults={'business': business},
+        )
+        return Response({
+            'ai_enabled': ai_settings.is_enabled,
+            'mode': ai_state.mode,
+            'detected_intent': ai_state.detected_intent,
+            'detected_sentiment': ai_state.detected_sentiment,
+            'detected_language': ai_state.detected_language,
+            'last_suggestion': ai_state.last_suggestion,
+            'last_suggestion_confidence': ai_state.last_suggestion_confidence,
+            'conversation_summary': ai_state.conversation_summary,
+            'summary_updated_at': ai_state.summary_updated_at,
+            'handover_reason': ai_state.handover_reason,
+            'handover_at': ai_state.handover_at,
+            'auto_reply_enabled': ai_settings.auto_reply_enabled,
+            'suggestions_enabled': ai_settings.suggestions_enabled,
+        })
+
+
+class ConversationAISuggestView(APIView):
+    """POST /business/inbox/api/conversations/<id>/ai/suggest/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        from apps.ai_assistant.services.ai_engine import AIEngine
+        try:
+            result = AIEngine.generate_suggestion(conv)
+            return Response({
+                'suggested_reply': result.content,
+                'confidence_score': result.confidence_score,
+                'model': result.model,
+                'latency_ms': result.latency_ms,
+            })
+        except Exception as exc:
+            logger.error("Error generating AI suggestion for conv #%d: %s", conversation_id, exc)
+            return Response({'detail': f'Failed to generate suggestion: {str(exc)}'}, status=500)
+
+
+class ConversationAISummarizeView(APIView):
+    """POST /business/inbox/api/conversations/<id>/ai/summarize/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        from apps.ai_assistant.services.ai_engine import AIEngine
+        try:
+            result = AIEngine.generate_summary(conv)
+            return Response({
+                'summary': result.summary,
+                'main_question': result.main_question,
+                'previous_issues': result.previous_issues,
+                'commitments_made': result.commitments_made,
+                'current_status': result.current_status,
+                'recommended_action': result.recommended_action,
+            })
+        except Exception as exc:
+            logger.error("Error summarizing conversation #%d: %s", conversation_id, exc)
+            return Response({'detail': f'Failed to summarize conversation: {str(exc)}'}, status=500)
+
+
+class ConversationAIHandoverView(APIView):
+    """POST /business/inbox/api/conversations/<id>/ai/handover/"""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, conversation_id):
+        business = _get_business(request)
+        conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        action = request.data.get('action', 'claim')  # 'claim', 'return_to_ai', 'request_handover'
+        from apps.ai_assistant.services.handover_service import AIHandoverService
+
+        if action == 'claim':
+            state = AIHandoverService.claim_control(conv, request.user)
+        elif action == 'return_to_ai':
+            state = AIHandoverService.return_to_ai(conv)
+        elif action == 'request_handover':
+            reason = request.data.get('reason', 'AGENT_REQUESTED')
+            state = AIHandoverService.execute_handover(conv, reason)
+        else:
+            return Response({
+                'detail': f"Invalid action: {action}. Choose from ['claim', 'return_to_ai', 'request_handover']"
+            }, status=400)
+
+        return Response({
+            'mode': state.mode,
+            'handover_reason': state.handover_reason,
+            'handover_at': state.handover_at,
+        })
+

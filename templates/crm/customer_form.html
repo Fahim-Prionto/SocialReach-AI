@@ -1,0 +1,119 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{% if is_create %}Add Customer{% else %}Edit Customer{% endif %} — SocialReach AI{% endblock %}
+{% block page_title %}{% if is_create %}Add New Customer{% else %}Edit Customer Profile{% endif %}{% endblock %}
+{% block breadcrumb_item %}{% if is_create %}Add Customer{% else %}Edit Customer{% endif %}{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="post">
+                {% csrf_token %}
+                <h6 class="fw-bold mb-3 text-primary"><i class="fa-solid fa-id-card me-2"></i>Basic Information</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Customer / Contact Name *</label>
+                        <input type="text" name="name" class="form-control form-control-sm" value="{{ customer.name|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Customer Category *</label>
+                        <select name="category" class="form-select form-select-sm">
+                            <option value="INDIVIDUAL" {% if customer.category == 'INDIVIDUAL' %}selected{% endif %}>Individual</option>
+                            <option value="BUSINESS" {% if customer.category == 'BUSINESS' %}selected{% endif %}>Business</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Phone Number *</label>
+                        <input type="text" name="phone" class="form-control form-control-sm" value="{{ customer.phone|default:'' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Alternative Phone</label>
+                        <input type="text" name="alt_phone" class="form-control form-control-sm" value="{{ customer.alt_phone|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Email Address</label>
+                        <input type="email" name="email" class="form-control form-control-sm" value="{{ customer.email|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Customer Source</label>
+                        <select name="source_id" class="form-select form-select-sm">
+                            <option value="">— Select Source —</option>
+                            {% for s in sources %}
+                            <option value="{{ s.id }}" {% if customer.source_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-3 text-primary"><i class="fa-solid fa-building me-2"></i>Company & Designation Details</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Company Name</label>
+                        <input type="text" name="company_name" class="form-control form-control-sm" value="{{ customer.company_name|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Designation / Contact Role</label>
+                        <input type="text" name="designation" class="form-control form-control-sm" value="{{ customer.designation|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Industry</label>
+                        <input type="text" name="industry" class="form-control form-control-sm" value="{{ customer.industry|default:'' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Company Website</label>
+                        <input type="url" name="website" class="form-control form-control-sm" value="{{ customer.website|default:'' }}">
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-3 text-primary"><i class="fa-solid fa-location-dot me-2"></i>Address Information</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Street Address</label>
+                        <input type="text" name="address" class="form-control form-control-sm" value="{{ customer.address|default:'' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">City</label>
+                        <input type="text" name="city" class="form-control form-control-sm" value="{{ customer.city|default:'' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">District</label>
+                        <input type="text" name="district" class="form-control form-control-sm" value="{{ customer.district|default:'' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Postal Code</label>
+                        <input type="text" name="postal_code" class="form-control form-control-sm" value="{{ customer.postal_code|default:'' }}">
+                    </div>
+                </div>
+
+                <h6 class="fw-bold mb-3 text-primary"><i class="fa-solid fa-clipboard-user me-2"></i>Assignment & Notes</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Assigned Employee</label>
+                        <select name="assigned_to_id" class="form-select form-select-sm">
+                            <option value="">— Unassigned —</option>
+                            {% for m in employees %}
+                            <option value="{{ m.id }}" {% if customer.assigned_to_id == m.id %}selected{% endif %}>{{ m.get_full_name|default:m.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Customer Tags (comma separated)</label>
+                        <input type="text" name="tags" class="form-control form-control-sm" value="{{ customer.tags|default:'' }}">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label small fw-semibold">Internal Notes</label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="3">{{ customer.notes|default:'' }}</textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center">
+                    <a href="{% url 'crm_customer_list' %}" class="btn btn-light btn-sm">Cancel</a>
+                    <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm">
+                        <i class="fa-solid fa-check me-1"></i>{% if is_create %}Create Customer{% else %}Update Profile{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

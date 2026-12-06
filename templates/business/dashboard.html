@@ -1,0 +1,467 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Dashboard — {{ business.name }} | SocialReach AI{% endblock %}
+{% block page_title %}{{ business.name }}{% endblock %}
+{% block breadcrumb_item %}Dashboard{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid p-0">
+    <!-- Header Greeting & Quick Actions -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
+        <div>
+            <h4 class="fw-bold mb-1 text-dark">Welcome back, {{ request.user.first_name|default:request.user.email }}</h4>
+            <p class="text-muted mb-0 small">Here is what is happening across your customer engagement channels today.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'contact_create' %}" class="btn btn-sm btn-primary d-flex align-items-center gap-2 shadow-sm">
+                <i class="fa-solid fa-user-plus"></i>
+                <span>Add Contact</span>
+            </a>
+            <a href="{% url 'team_invite' %}" class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2 bg-white shadow-sm">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>Invite Team</span>
+            </a>
+            <a href="{% url 'unified_inbox' %}" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-2 bg-white shadow-sm">
+                <i class="fa-solid fa-inbox"></i>
+                <span>Launch Inbox</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- 8 Summary Cards Grid -->
+    <div class="row g-3 mb-4">
+        <!-- 1. Total Contacts -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-primary">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">Total Contacts</span>
+                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="fa-solid fa-address-book fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ total_contacts }}</h3>
+                <span class="text-success small fw-medium" style="font-size: 0.75rem;"><i class="fa-solid fa-arrow-trend-up me-1"></i>Active audience</span>
+            </div>
+        </div>
+
+        <!-- 2. Total Conversations -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-info">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">Conversations</span>
+                    <div class="bg-info bg-opacity-10 text-info rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="fa-solid fa-comments fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ total_conversations }}</h3>
+                <span class="text-muted small" style="font-size: 0.75rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i>Across all channels</span>
+            </div>
+        </div>
+
+        <!-- 3. Unread Conversations -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-danger">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">Unread Inquiries</span>
+                    <div class="bg-danger bg-opacity-10 text-danger rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="fa-solid fa-envelope-open-text fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ unread_conversations }}</h3>
+                <span class="text-muted small" style="font-size: 0.75rem;">Requiring response</span>
+            </div>
+        </div>
+
+        <!-- 4. Total Leads -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-warning">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">Qualified Leads</span>
+                    <div class="bg-warning bg-opacity-10 text-warning rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="fa-solid fa-users-viewfinder fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ total_leads }}</h3>
+                <span class="text-warning small fw-medium" style="font-size: 0.75rem;"><i class="fa-solid fa-fire me-1"></i>High intent</span>
+            </div>
+        </div>
+
+        <!-- 5. Active Campaigns -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-success">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">Campaigns</span>
+                    <div class="bg-success bg-opacity-10 text-success rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="fa-solid fa-bullhorn fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ active_campaigns }}</h3>
+                <span class="text-muted small" style="font-size: 0.75rem;">Active broadcasts</span>
+            </div>
+        </div>
+
+        <!-- 6. AI Messages Used -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-indigo" style="border-left-color: #6366f1 !important;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">AI Messages</span>
+                    <div class="rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background: rgba(99, 102, 241, 0.1); color: #6366f1;">
+                        <i class="fa-solid fa-robot fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ ai_messages_used }}</h3>
+                <span class="text-muted small" style="font-size: 0.75rem;">Autonomous replies</span>
+            </div>
+        </div>
+
+        <!-- 7. Team Members -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-secondary">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">Team Members</span>
+                    <div class="bg-secondary bg-opacity-10 text-secondary rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="fa-solid fa-user-group fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ total_team_members }}</h3>
+                <span class="text-muted small" style="font-size: 0.75rem;"><a href="{% url 'team_list' %}" class="text-decoration-none">Manage team</a></span>
+            </div>
+        </div>
+
+        <!-- 8. Connected Channels -->
+        <div class="col-6 col-md-4 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 p-3 h-100 border-start border-4 border-dark">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase" style="font-size: 0.72rem;">Connected Channels</span>
+                    <div class="bg-dark bg-opacity-10 text-dark rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                        <i class="fa-solid fa-plug fa-sm"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-1 text-dark">{{ connected_channels }}</h3>
+                <span class="text-muted small" style="font-size: 0.75rem;"><a href="{% url 'business_integrations' %}" class="text-decoration-none">Configure API</a></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 1: Conversations Trend & Contact Growth -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark">Weekly Message Activity</h6>
+                        <small class="text-muted">Inbound inquiries vs outbound responses over the last 7 days</small>
+                    </div>
+                    <span class="badge bg-light text-dark border">7 Days</span>
+                </div>
+                <div style="height: 280px; position: relative;">
+                    <canvas id="messagesTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h6 class="fw-bold mb-0 text-dark">Contact Growth</h6>
+                        <small class="text-muted">Cumulative contact acquisition</small>
+                    </div>
+                </div>
+                <div style="height: 280px; position: relative;">
+                    <canvas id="contactGrowthChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 2: Status Breakdown, AI vs Human, Channel Volumes -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
+                <h6 class="fw-bold mb-1 text-dark">Conversation Status</h6>
+                <small class="text-muted mb-3 d-block">Open vs Pending vs Resolved</small>
+                <div style="height: 210px; position: relative;" class="d-flex align-items-center justify-content-center">
+                    <canvas id="statusDistChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
+                <h6 class="fw-bold mb-1 text-dark">AI vs Human Resolution</h6>
+                <small class="text-muted mb-3 d-block">Distribution of customer replies</small>
+                <div style="height: 210px; position: relative;" class="d-flex align-items-center justify-content-center">
+                    <canvas id="aiVsHumanChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
+                <h6 class="fw-bold mb-1 text-dark">Channel Breakdown</h6>
+                <small class="text-muted mb-3 d-block">Incoming volume by platform</small>
+                <div style="height: 210px; position: relative;">
+                    <canvas id="channelVolumeChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tables & Recent Activities -->
+    <div class="row g-4">
+        <!-- Recent Contacts -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-address-book text-primary me-2"></i>Recent Contacts</h6>
+                    <a href="{% url 'contact_list' %}" class="small text-decoration-none fw-semibold">View All</a>
+                </div>
+                {% if recent_contacts %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Name</th>
+                                <th>Source</th>
+                                <th>Status</th>
+                                <th>Added</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for contact in recent_contacts %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'contact_detail' contact.pk %}" class="text-decoration-none fw-semibold text-dark">
+                                        {{ contact.get_full_name }}
+                                    </a>
+                                    <div class="text-muted small" style="font-size: 0.75rem;">{{ contact.email|default:contact.phone }}</div>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border">{{ contact.get_source_display }}</span>
+                                </td>
+                                <td>
+                                    <span class="badge 
+                                        {% if contact.status == 'CUSTOMER' %}bg-success
+                                        {% elif contact.status == 'LEAD' %}bg-warning text-dark
+                                        {% else %}bg-secondary{% endif %}">
+                                        {{ contact.get_status_display }}
+                                    </span>
+                                </td>
+                                <td class="text-muted" style="font-size: 0.75rem;">
+                                    {{ contact.created_at|date:"M d, Y" }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fa-regular fa-address-book fa-2x mb-2 d-block opacity-50"></i>
+                    <p class="small mb-2">No contacts added yet.</p>
+                    <a href="{% url 'contact_create' %}" class="btn btn-sm btn-outline-primary">Add Your First Contact</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Recent Team Members & Activity -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm rounded-3 p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-users text-primary me-2"></i>Workspace Team</h6>
+                    <a href="{% url 'team_list' %}" class="small text-decoration-none fw-semibold">Manage Team</a>
+                </div>
+                {% if recent_memberships %}
+                <ul class="list-group list-group-flush mb-0">
+                    {% for mem in recent_memberships %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px; font-size: 0.85rem;">
+                                {{ mem.user.first_name|first|default:mem.user.email|first|upper }}
+                            </div>
+                            <div>
+                                <div class="fw-semibold text-dark small">{{ mem.user.get_full_name|default:mem.user.email }}</div>
+                                <div class="text-muted" style="font-size: 0.72rem;">{{ mem.user.email }}</div>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-light text-primary border fw-medium" style="font-size: 0.72rem;">{{ mem.get_role_display }}</span>
+                            <div class="text-muted" style="font-size: 0.7rem;">{{ mem.joined_at|date:"M d, Y"|default:"Recently" }}</div>
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <div class="text-center py-4 text-muted">
+                    <i class="fa-solid fa-user-group fa-2x mb-2 d-block opacity-50"></i>
+                    <p class="small mb-2">No team members joined yet.</p>
+                    <a href="{% url 'team_invite' %}" class="btn btn-sm btn-outline-primary">Invite Team Member</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block dashboard_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const daysLabels = {{ chart_days_labels_json|safe }};
+    const conversationsData = {{ conversations_7d_json|safe }};
+    const incomingData = {{ incoming_msgs_7d_json|safe }};
+    const outgoingData = {{ outgoing_msgs_7d_json|safe }};
+    const contactGrowth = {{ contact_growth_data_json|safe }};
+    const statusLabels = {{ status_dist_labels_json|safe }};
+    const statusData = {{ status_dist_data_json|safe }};
+    const aiHumanLabels = {{ ai_human_labels_json|safe }};
+    const aiHumanData = {{ ai_human_data_json|safe }};
+
+    // 1. Messages Trend Chart
+    const ctx1 = document.getElementById('messagesTrendChart');
+    if (ctx1) {
+        new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: daysLabels,
+                datasets: [
+                    {
+                        label: 'Incoming Inquiries',
+                        data: incomingData,
+                        backgroundColor: '#6366f1',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Outgoing Responses',
+                        data: outgoingData,
+                        backgroundColor: '#a5b4fc',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, ticks: { precision: 0 } }
+                }
+            }
+        });
+    }
+
+    // 2. Contact Growth Chart
+    const ctx2 = document.getElementById('contactGrowthChart');
+    if (ctx2) {
+        new Chart(ctx2, {
+            type: 'line',
+            data: {
+                labels: daysLabels,
+                datasets: [{
+                    label: 'Total Contacts',
+                    data: contactGrowth,
+                    borderColor: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, ticks: { precision: 0 } }
+                }
+            }
+        });
+    }
+
+    // 3. Conversation Status Distribution
+    const ctx3 = document.getElementById('statusDistChart');
+    if (ctx3) {
+        const hasData = statusData.some(v => v > 0);
+        new Chart(ctx3, {
+            type: 'doughnut',
+            data: {
+                labels: statusLabels,
+                datasets: [{
+                    data: hasData ? statusData : [1, 0, 0],
+                    backgroundColor: ['#6366f1', '#f59e0b', '#10b981'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                }
+            }
+        });
+    }
+
+    // 4. AI vs Human Chart
+    const ctx4 = document.getElementById('aiVsHumanChart');
+    if (ctx4) {
+        const hasData = aiHumanData.some(v => v > 0);
+        new Chart(ctx4, {
+            type: 'doughnut',
+            data: {
+                labels: aiHumanLabels,
+                datasets: [{
+                    data: hasData ? aiHumanData : [50, 50],
+                    backgroundColor: ['#8b5cf6', '#3b82f6'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                }
+            }
+        });
+    }
+
+    // 5. Channel Volume Breakdown
+    const ctx5 = document.getElementById('channelVolumeChart');
+    if (ctx5) {
+        new Chart(ctx5, {
+            type: 'bar',
+            data: {
+                labels: ['WhatsApp', 'Instagram', 'Messenger', 'Web Chat'],
+                datasets: [{
+                    label: 'Volume',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: ['#25D366', '#E4405F', '#0084FF', '#6366f1'],
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { beginAtZero: true, ticks: { precision: 0 } },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

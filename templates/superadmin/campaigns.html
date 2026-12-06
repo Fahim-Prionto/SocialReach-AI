@@ -1,0 +1,280 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_title %}Campaign Management — Platform Overview{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'superadmin_automation' %}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-wand-magic-sparkles me-1"></i>Automation
+    </a>
+    <a href="{% url 'superadmin_ai_analytics' %}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-robot me-1"></i>AI Analytics
+    </a>
+    <a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fa-solid fa-gauge-high me-1"></i>Dashboard
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+
+    <div class="mb-4">
+        <h4 class="fw-bold mb-1"><i class="fa-solid fa-bullhorn text-primary me-2"></i>Cross-Tenant Campaign Telemetry</h4>
+        <p class="text-muted mb-0">Platform-wide campaign health monitoring, delivery statistics, channel breakdown, and tenant usage analytics.</p>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="row g-3 mb-4">
+        <!-- Total Campaigns -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Total Campaigns</span>
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2">
+                        <i class="fa-solid fa-bullhorn fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_campaigns }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ completed_campaigns }} completed platform-wide</span>
+            </div>
+        </div>
+
+        <!-- Active Campaigns -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Active Campaigns</span>
+                    <div class="rounded-circle bg-success bg-opacity-10 text-success p-2">
+                        <i class="fa-solid fa-circle-play fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ active_campaigns }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">Scheduled, sending, or paused</span>
+            </div>
+        </div>
+
+        <!-- Pending Queue -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Pending Queue</span>
+                    <div class="rounded-circle bg-warning bg-opacity-10 text-warning p-2">
+                        <i class="fa-solid fa-clock fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ pending_recipients }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">Recipients awaiting delivery</span>
+            </div>
+        </div>
+
+        <!-- Failed Recipients -->
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Failed Recipients</span>
+                    <div class="rounded-circle bg-danger bg-opacity-10 text-danger p-2">
+                        <i class="fa-solid fa-triangle-exclamation fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ failed_recipients }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">Delivery failures system-wide</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Business Usage & Status Distribution -->
+    <div class="row g-4 mb-4">
+
+        <!-- Business Campaign Usage (last 30 days) -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-4 h-100">
+                <h6 class="fw-bold mb-3 text-dark">
+                    <i class="fa-solid fa-building text-primary me-2"></i>Tenant Campaign Usage
+                    <span class="badge bg-primary-subtle text-primary ms-2 fw-normal small">Last 30 days</span>
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Business</th>
+                                <th class="text-center">Campaigns</th>
+                                <th class="text-end">Sent</th>
+                                <th class="text-end">Delivered</th>
+                                <th class="text-end">Failed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for stat in business_stats %}
+                            <tr>
+                                <td class="fw-semibold text-dark">{{ stat.business__name|default:"—" }}</td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary-subtle text-primary">{{ stat.campaign_count }}</span>
+                                </td>
+                                <td class="text-end">{{ stat.total_sent|default:0 }}</td>
+                                <td class="text-end text-success fw-semibold">{{ stat.total_delivered|default:0 }}</td>
+                                <td class="text-end {% if stat.total_failed %}text-danger fw-semibold{% else %}text-muted{% endif %}">{{ stat.total_failed|default:0 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted small py-3">No campaigns created in the last 30 days.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status & Channel Breakdown -->
+        <div class="col-lg-4">
+            <!-- Status Distribution -->
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-3">
+                <h6 class="fw-bold mb-3 text-dark">
+                    <i class="fa-solid fa-chart-pie text-info me-2"></i>Status Distribution
+                </h6>
+                <div class="vstack gap-2">
+                    {% for stat in status_stats %}
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="small text-muted">
+                            {% if stat.status == 'COMPLETED' %}
+                                <span class="badge bg-success-subtle text-success">{{ stat.status }}</span>
+                            {% elif stat.status == 'SENDING' %}
+                                <span class="badge bg-primary-subtle text-primary">{{ stat.status }}</span>
+                            {% elif stat.status == 'SCHEDULED' %}
+                                <span class="badge bg-info-subtle text-info">{{ stat.status }}</span>
+                            {% elif stat.status == 'FAILED' %}
+                                <span class="badge bg-danger-subtle text-danger">{{ stat.status }}</span>
+                            {% elif stat.status == 'PAUSED' %}
+                                <span class="badge bg-warning-subtle text-warning">{{ stat.status }}</span>
+                            {% elif stat.status == 'DRAFT' %}
+                                <span class="badge bg-secondary-subtle text-secondary">{{ stat.status }}</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">{{ stat.status }}</span>
+                            {% endif %}
+                        </span>
+                        <span class="fw-bold text-dark">{{ stat.count }}</span>
+                    </div>
+                    {% empty %}
+                    <p class="text-muted small text-center my-2">No campaign data yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Channel Breakdown -->
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+                <h6 class="fw-bold mb-3 text-dark">
+                    <i class="fa-solid fa-layer-group text-success me-2"></i>Channel Breakdown
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Channel</th>
+                                <th class="text-center">Campaigns</th>
+                                <th class="text-end">Sent</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ch in channel_stats %}
+                            <tr>
+                                <td>
+                                    {% if ch.channel_type == 'WHATSAPP' %}
+                                        <i class="fa-brands fa-whatsapp text-success me-1"></i>
+                                    {% elif ch.channel_type == 'FACEBOOK' %}
+                                        <i class="fa-brands fa-facebook text-primary me-1"></i>
+                                    {% elif ch.channel_type == 'INSTAGRAM' %}
+                                        <i class="fa-brands fa-instagram text-danger me-1"></i>
+                                    {% else %}
+                                        <i class="fa-solid fa-comment me-1 text-muted"></i>
+                                    {% endif %}
+                                    <span class="small">{{ ch.channel_type|default:"Unknown" }}</span>
+                                </td>
+                                <td class="text-center small">{{ ch.count }}</td>
+                                <td class="text-end small">{{ ch.total_sent|default:0 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center text-muted small py-2">No data.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Campaigns -->
+    <div class="row g-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+                <h6 class="fw-bold mb-3 text-dark">
+                    <i class="fa-solid fa-clock-rotate-left text-secondary me-2"></i>Recent Campaigns
+                    <span class="badge bg-secondary-subtle text-secondary ms-2 fw-normal small">Latest 10</span>
+                </h6>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light small text-muted">
+                            <tr>
+                                <th>Campaign Name</th>
+                                <th>Business</th>
+                                <th>Channel</th>
+                                <th>Status</th>
+                                <th class="text-end">Sent</th>
+                                <th class="text-end">Created</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for campaign in recent_campaigns %}
+                            <tr>
+                                <td class="fw-semibold text-dark">{{ campaign.name }}</td>
+                                <td class="text-muted small">{{ campaign.business.name|default:"—" }}</td>
+                                <td class="small">
+                                    {% if campaign.channel_type == 'WHATSAPP' %}
+                                        <i class="fa-brands fa-whatsapp text-success me-1"></i>WhatsApp
+                                    {% elif campaign.channel_type == 'FACEBOOK' %}
+                                        <i class="fa-brands fa-facebook text-primary me-1"></i>Messenger
+                                    {% elif campaign.channel_type == 'INSTAGRAM' %}
+                                        <i class="fa-brands fa-instagram text-danger me-1"></i>Instagram
+                                    {% else %}
+                                        {{ campaign.channel_type }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if campaign.status == 'COMPLETED' %}
+                                        <span class="badge bg-success-subtle text-success">Completed</span>
+                                    {% elif campaign.status == 'SENDING' %}
+                                        <span class="badge bg-primary-subtle text-primary">Sending</span>
+                                    {% elif campaign.status == 'SCHEDULED' %}
+                                        <span class="badge bg-info-subtle text-info">Scheduled</span>
+                                    {% elif campaign.status == 'FAILED' %}
+                                        <span class="badge bg-danger-subtle text-danger">Failed</span>
+                                    {% elif campaign.status == 'PAUSED' %}
+                                        <span class="badge bg-warning-subtle text-warning">Paused</span>
+                                    {% elif campaign.status == 'DRAFT' %}
+                                        <span class="badge bg-secondary-subtle text-secondary">Draft</span>
+                                    {% elif campaign.status == 'PENDING_APPROVAL' %}
+                                        <span class="badge bg-warning-subtle text-warning">Pending Approval</span>
+                                    {% else %}
+                                        <span class="badge bg-light text-dark border">{{ campaign.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">{{ campaign.sent_count|default:0 }}</td>
+                                <td class="text-end text-muted small">{{ campaign.created_at|date:"M d, Y" }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted small py-3">No campaigns found.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

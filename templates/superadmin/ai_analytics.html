@@ -1,0 +1,309 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Super Admin — AI Intelligence Platform Analytics{% endblock %}
+{% block page_title %}Platform AI Intelligence Telemetry{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2">
+    <i class="fa-solid fa-arrow-left"></i>
+    <span>Back to Dashboard</span>
+</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">
+            <i class="fa-solid fa-brain text-primary me-2"></i>Platform AI Engine Telemetry & Governance
+        </h4>
+        <p class="text-muted mb-0">
+            Real-time monitoring of token consumption, estimated infrastructure costs, model health, provider failures, and tenant usage limits.
+        </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        {% if provider_config.has_platform_key %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                <i class="fa-solid fa-key me-1"></i>OpenAI API Configured
+            </span>
+        {% else %}
+            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>Platform Key Missing
+            </span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Platform AI Keys, Models & Auto-Failover Pool -->
+<div class="card border-0 shadow-sm p-3 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h6 class="fw-bold mb-0"><i class="fa-solid fa-layer-group text-primary me-2"></i>Platform AI Keys, Models &amp; Auto-Failover Pool</h6>
+            <span class="small text-muted">Configured here (no .env required). Automatically powers all businesses and switches to the next healthy model if token limit is reached or an API fails.</span>
+        </div>
+    </div>
+    <form method="post" action="{% url 'superadmin_ai_provider_create' %}" class="row g-2 mb-3">
+        {% csrf_token %}
+        <div class="col-md-2"><input type="text" name="name" class="form-control form-control-sm" placeholder="Label (e.g. Primary GPT)" required></div>
+        <div class="col-md-2">
+            <select name="provider" class="form-select form-select-sm">
+                {% for k, lbl in provider_choices %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2"><input type="text" name="model_name" value="gpt-4o-mini" class="form-control form-control-sm" placeholder="Model name" required></div>
+        <div class="col-md-2"><input type="password" name="api_key" class="form-control form-control-sm" placeholder="API Key (encrypted)" required></div>
+        <div class="col-md-2"><input type="url" name="base_url" class="form-control form-control-sm" placeholder="Base URL (optional)"></div>
+        <div class="col-md-1"><input type="number" name="priority" value="1" min="1" class="form-control form-control-sm" title="Priority (1=highest)"></div>
+        <div class="col-md-1"><input type="number" name="token_limit" min="1" class="form-control form-control-sm" placeholder="Limit" title="Token limit"></div>
+        <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Add AI Model / Key</button></div>
+    </form>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Prio</th><th>Name</th><th>Provider / Model</th><th>Key</th><th>Tokens (Used / Limit)</th><th>Health</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for p in ai_providers %}
+                <tr>
+                    <td><span class="badge bg-light text-dark border">P{{ p.priority }}</span></td>
+                    <td><strong>{{ p.name }}</strong></td>
+                    <td class="small">{{ p.provider }} / <code>{{ p.model_name }}</code></td>
+                    <td class="small text-muted"><code>{{ p.masked_key }}</code></td>
+                    <td class="small">{{ p.tokens_used }} / {{ p.token_limit|default:"Unlimited" }}</td>
+                    <td>
+                        <span class="badge {% if p.health_status == 'HEALTHY' %}bg-success{% elif p.health_status == 'QUOTA_EXCEEDED' %}bg-warning text-dark{% elif p.health_status == 'DOWN' %}bg-danger{% else %}bg-secondary{% endif %}">
+                            {{ p.health_status }}
+                        </span>
+                        {% if p.last_error %}<div class="small text-danger">{{ p.last_error|truncatechars:50 }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <form method="post" action="{% url 'superadmin_ai_provider_action' p.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button name="action" value="CHECK_HEALTH" class="btn btn-xs btn-outline-primary">Check Health</button>
+                            <button name="action" value="TOGGLE_ACTIVE" class="btn btn-xs btn-outline-secondary">{% if p.is_active %}Pause{% else %}Enable{% endif %}</button>
+                            <button name="action" value="RESET_USAGE" class="btn btn-xs btn-outline-warning">Reset</button>
+                            <button name="action" value="DELETE" class="btn btn-xs btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-muted text-center py-3">No platform AI keys configured yet. Add one above so all businesses use AI automatically without .env setup.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card-primary">
+            <div class="text-muted small fw-semibold text-uppercase">Total AI Requests</div>
+            <h3 class="fw-bold my-1">{{ total_requests }}</h3>
+            <span class="small text-muted"><i class="fa-solid fa-bolt me-1"></i>Across all tenants</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card-info">
+            <div class="text-muted small fw-semibold text-uppercase">Total Tokens</div>
+            <h3 class="fw-bold my-1">{{ total_tokens }}</h3>
+            <span class="small text-muted">Prompt: {{ prompt_tokens }} | Comp: {{ completion_tokens }}</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-card-success">
+            <div class="text-muted small fw-semibold text-uppercase">Estimated Cost (USD)</div>
+            <h3 class="fw-bold my-1">${{ total_cost_usd|floatformat:4 }}</h3>
+            <span class="small text-success"><i class="fa-solid fa-dollar-sign me-1"></i>Calculated usage</span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="stat-card {% if overall_success_rate >= 90 %}stat-card-success{% else %}stat-card-warning{% endif %}">
+            <div class="text-muted small fw-semibold text-uppercase">Success Rate</div>
+            <h3 class="fw-bold my-1">{{ overall_success_rate }}%</h3>
+            <span class="small {% if failed_requests > 0 %}text-danger{% else %}text-muted{% endif %}">
+                <i class="fa-solid fa-circle-exclamation me-1"></i>{{ failed_requests }} failures
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Provider Configuration & Limits -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-sliders text-primary me-2"></i>Global Provider Configuration</h6>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tbody>
+                        <tr>
+                            <td class="text-muted">Default AI Model:</td>
+                            <td class="fw-semibold"><code>{{ provider_config.default_model }}</code></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Request Timeout:</td>
+                            <td class="fw-semibold">{{ provider_config.timeout }} seconds</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Max Network Retries:</td>
+                            <td class="fw-semibold">{{ provider_config.max_retries }} attempts</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Platform API Key Status:</td>
+                            <td class="fw-semibold"><code>{{ provider_config.platform_key_status }}</code></td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">Active Handovers:</td>
+                            <td class="fw-semibold text-warning"><i class="fa-solid fa-handshake-angle me-1"></i>{{ handovers_active }} conversation(s) awaiting agent</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-layer-group text-primary me-2"></i>Model Distribution & Infrastructure</h6>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Provider / Model</th>
+                                <th>Requests</th>
+                                <th>Tokens</th>
+                                <th>Est. Cost</th>
+                                <th>Failures</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in model_stats %}
+                                <tr>
+                                    <td>
+                                        <span class="badge bg-secondary-subtle text-secondary me-1">{{ m.provider }}</span>
+                                        <strong>{{ m.model }}</strong>
+                                    </td>
+                                    <td>{{ m.requests_count }}</td>
+                                    <td>{{ m.tokens_total|default:0 }}</td>
+                                    <td>${{ m.cost_total|default:0|floatformat:4 }}</td>
+                                    <td>
+                                        {% if m.failed_count > 0 %}
+                                            <span class="badge bg-danger-subtle text-danger">{{ m.failed_count }}</span>
+                                        {% else %}
+                                            <span class="badge bg-success-subtle text-success">0</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-3">No model telemetry recorded yet.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Usage by Business -->
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-building-user text-primary me-2"></i>Multi-Tenant AI Consumption</h6>
+        <span class="badge bg-light text-dark">{{ businesses_usage|length }} active tenant(s)</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Business</th>
+                        <th>Status</th>
+                        <th>AI Requests</th>
+                        <th>Tokens Consumed</th>
+                        <th>Est. Cost (USD)</th>
+                        <th>Failures</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in businesses_usage %}
+                        <tr>
+                            <td>
+                                <strong>{{ b.name }}</strong>
+                                <div class="small text-muted">{{ b.email }}</div>
+                            </td>
+                            <td>
+                                <span class="badge {% if b.status == 'APPROVED' %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %}">
+                                    {{ b.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ b.ai_requests }}</td>
+                            <td>{{ b.ai_tokens|default:0 }}</td>
+                            <td>${{ b.ai_cost|default:0|floatformat:4 }}</td>
+                            <td>
+                                {% if b.ai_failures > 0 %}
+                                    <span class="badge bg-danger-subtle text-danger">{{ b.ai_failures }}</span>
+                                {% else %}
+                                    <span class="badge bg-success-subtle text-success">0</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'superadmin_business_detail' b.pk %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fa-solid fa-eye me-1"></i>Inspect
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">No business AI consumption records available.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Failed AI Requests Log -->
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold mb-0 text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i>Recent Failed AI Requests Log</h6>
+        <span class="badge bg-danger-subtle text-danger">{{ failed_logs|length }} recent failure(s)</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Time (UTC)</th>
+                        <th>Business</th>
+                        <th>Action</th>
+                        <th>Model</th>
+                        <th>Error Diagnostic</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in failed_logs %}
+                        <tr>
+                            <td class="small text-muted">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                            <td>{{ log.business.name }}</td>
+                            <td><span class="badge bg-secondary">{{ log.get_action_type_display }}</span></td>
+                            <td><code>{{ log.model }}</code></td>
+                            <td><span class="text-danger small font-monospace">{{ log.error_message|default:"Unspecified failure"|truncatechars:120 }}</span></td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-success py-3">
+                                <i class="fa-solid fa-circle-check me-1"></i>No recent failed AI requests logged. System is healthy.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

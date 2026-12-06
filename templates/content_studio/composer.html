@@ -1,0 +1,495 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{% if post %}Edit Post{% else %}Post Composer{% endif %} — {{ business.name }}{% endblock %}
+{% block page_title %}{% if post %}Edit Social Post{% else %}Social Post Composer{% endif %}{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="composer" %}
+
+    {% if studio_settings.is_publishing_suspended %}
+    <div class="alert alert-danger mb-3">
+        <i class="fa-solid fa-ban me-2"></i><strong>Publishing Suspended:</strong> {{ studio_settings.suspension_reason }}
+    </div>
+    {% endif %}
+
+    <form method="post" id="composer-form">
+        {% csrf_token %}
+        <input type="hidden" name="ai_generated" id="id_ai_generated" value="{% if post.ai_generated %}1{% else %}0{% endif %}">
+
+        <div class="row g-4">
+            <!-- Authoring Column -->
+            <div class="col-lg-7">
+                <div class="card border-0 shadow-sm rounded-3 mb-4">
+                    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-share-nodes text-primary me-2"></i>1. Select Target Accounts</h6>
+                        <a href="{% url 'content_studio_accounts' %}" class="small text-decoration-none">Manage Permissions</a>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-2">
+                            {% for acc in accounts %}
+                            <div class="col-md-6">
+                                <div class="border rounded-3 p-2 {% if not acc.can_publish %}bg-light opacity-75{% endif %}">
+                                    <div class="form-check">
+                                        <input class="form-check-input target-conn-checkbox"
+                                               type="checkbox"
+                                               name="target_connections"
+                                               value="{{ acc.connection.id }}"
+                                               id="conn_{{ acc.connection.id }}"
+                                               data-platform="{{ acc.platform }}"
+                                               data-name="{{ acc.username_or_name }}"
+                                               {% if acc.existing %}checked{% endif %}
+                                               {% if not acc.can_publish %}disabled{% endif %}>
+                                        <label class="form-check-label fw-semibold" for="conn_{{ acc.connection.id }}">
+                                            {% if acc.platform == 'FACEBOOK' %}
+                                                <i class="fa-brands fa-facebook text-primary me-1"></i>
+                                            {% else %}
+                                                <i class="fa-brands fa-instagram text-danger me-1"></i>
+                                            {% endif %}
+                                            {{ acc.username_or_name }}
+                                        </label>
+                                    </div>
+                                    {% if acc.can_publish %}
+                                        <div class="mt-2 ps-4">
+                                            <label class="small text-muted">Post Format</label>
+                                            <select name="format_{{ acc.connection.id }}" class="form-select form-select-sm mb-1 target-format-select" data-conn="{{ acc.connection.id }}">
+                                                {% for fmt_val, fmt_label in media_formats %}
+                                                    {% if fmt_val in acc.supported_formats %}
+                                                    <option value="{{ fmt_val }}" {% if acc.existing and acc.existing.target.media_format == fmt_val %}selected{% endif %}>{{ fmt_label }}</option>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </select>
+                                            <details class="small">
+                                                <summary class="text-primary" style="cursor:pointer;">Customize caption / hashtags for this account</summary>
+                                                <textarea name="caption_{{ acc.connection.id }}" rows="2" class="form-control form-control-sm mt-1" placeholder="Optional platform-specific caption override...">{{ acc.existing.target.caption|default:'' }}</textarea>
+                                                <input type="text" name="hashtags_{{ acc.connection.id }}" class="form-control form-control-sm mt-1" value="{{ acc.existing.hashtags_str|default:'' }}" placeholder="Optional platform hashtags...">
+                                                <input type="text" name="first_comment_{{ acc.connection.id }}" class="form-control form-control-sm mt-1" value="{{ acc.existing.target.first_comment|default:'' }}" placeholder="Optional first comment override...">
+                                            </details>
+                                        </div>
+                                    {% else %}
+                                        <div class="small text-danger ps-4 mt-1">{{ acc.reason }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="col-12 text-center py-3 text-muted">
+                                No Facebook Page or Instagram Professional accounts connected.
+                                <a href="{% url 'content_studio_accounts' %}" class="btn btn-sm btn-outline-primary ms-2">Connect Social Account</a>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Post Content & AI Assistant -->
+                <div class="card border-0 shadow-sm rounded-3 mb-4">
+                    <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-pen-nib text-primary me-2"></i>2. Post Content &amp; AI Copywriting</h6>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#aiGenerateModal">
+                                <i class="fa-solid fa-wand-magic-sparkles me-1"></i>AI Generate
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ai-rewrite-btn" data-action="IMPROVE">Improve</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ai-rewrite-btn" data-action="SHORTEN">Shorten</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ai-rewrite-btn" data-action="EXPAND">Expand</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ai-rewrite-btn" data-action="HOOKS">Hooks</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ai-rewrite-btn" data-action="CTAS">CTAs</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Internal Title *</label>
+                                <input type="text" name="title" id="id_title" class="form-control" required
+                                       value="{% if post %}{{ post.title }}{% elif selected_template %}{{ selected_template.name }}{% else %}{{ request.POST.title|default:'' }}{% endif %}"
+                                       placeholder="e.g. Summer Launch Announcement">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold small">Category</label>
+                                <select name="category" class="form-select">
+                                    <option value="">None</option>
+                                    {% for cat in categories %}
+                                    <option value="{{ cat.id }}" {% if post and post.category_id == cat.id %}selected{% elif selected_template and selected_template.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold small">Load Template</label>
+                                <select name="template" class="form-select" onchange="if(this.value && !document.getElementById('id_base_caption').value){ window.location='?template='+this.value; }">
+                                    <option value="">— Select —</option>
+                                    {% for t in templates %}
+                                    <option value="{{ t.id }}" {% if post and post.template_id == t.id %}selected{% elif selected_template and selected_template.id == t.id %}selected{% endif %}>{{ t.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="ai-review-banner" class="alert alert-warning py-2 small {% if not post.ai_generated %}d-none{% endif %}">
+                            <i class="fa-solid fa-robot me-1"></i><strong>AI Draft Notice:</strong> AI-generated copy requires human verification before publishing.
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between">
+                                <label class="form-label fw-semibold small">Base Caption</label>
+                                <span id="caption-char-counter" class="small text-muted">0 chars (IG limit: 2,200)</span>
+                            </div>
+                            <textarea name="base_caption" id="id_base_caption" rows="5" class="form-control" placeholder="Write engaging copy for your audience...">{% if post %}{{ post.base_caption }}{% elif selected_template %}{{ selected_template.default_caption }}{% else %}{{ request.POST.base_caption|default:'' }}{% endif %}</textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label fw-semibold small mb-0">Hashtags</label>
+                                <div class="d-flex gap-1">
+                                    <button type="button" class="btn btn-xs btn-outline-primary btn-sm py-0" id="btn-ai-hashtags">
+                                        <i class="fa-solid fa-hashtag me-1"></i>AI Suggest Hashtags
+                                    </button>
+                                    {% for hc in hashtag_collections %}
+                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 insert-hc-btn"
+                                            data-tags="{% for h in hc.hashtags %}#{{ h }} {% endfor %}">+ {{ hc.name }}</button>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <input type="text" name="base_hashtags" id="id_base_hashtags" class="form-control"
+                                   value="{% if post %}{% for h in post.base_hashtags %}#{{ h }} {% endfor %}{% elif selected_template %}{% for h in selected_template.default_hashtags %}#{{ h }} {% endfor %}{% endif %}"
+                                   placeholder="#marketing #socialreach #launch">
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Link URL (Facebook Link Post)</label>
+                                <input type="url" name="link_url" id="id_link_url" class="form-control"
+                                       value="{% if post %}{{ post.link_url }}{% endif %}" placeholder="https://...">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Optional First Comment</label>
+                                <input type="text" name="first_comment" class="form-control"
+                                       value="{% if post %}{{ post.first_comment }}{% endif %}" placeholder="Follow-up comment posted after publish...">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Media Selection -->
+                <div class="card border-0 shadow-sm rounded-3 mb-4">
+                    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-photo-film text-primary me-2"></i>3. Attach Media Assets</h6>
+                        <a href="{% url 'content_studio_media' %}" class="small text-decoration-none">Open Full Media Library</a>
+                    </div>
+                    <div class="card-body">
+                        {% if can_upload_media %}
+                        <div class="input-group input-group-sm mb-3">
+                            <input type="file" id="quick-media-file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov">
+                            <button type="button" id="btn-quick-upload" class="btn btn-outline-primary">Quick Upload</button>
+                        </div>
+                        {% endif %}
+                        <div class="row g-2" id="composer-media-grid" style="max-height: 250px; overflow-y: auto;">
+                            {% for asset in media_assets %}
+                            <div class="col-4 col-sm-3">
+                                <label class="border rounded-2 p-1 d-block text-center h-100" style="cursor: pointer;">
+                                    <input type="checkbox" name="shared_assets" value="{{ asset.id }}"
+                                           class="form-check-input me-1 shared-asset-cb"
+                                           data-img="{% if asset.media_type == 'IMAGE' %}{% url 'content_studio_media_serve' asset.id %}{% endif %}"
+                                           data-type="{{ asset.media_type }}"
+                                           data-name="{{ asset.title|default:asset.original_filename }}"
+                                           {% if asset.id in selected_shared_asset_ids %}checked{% endif %}>
+                                    {% if asset.media_type == 'IMAGE' %}
+                                        <img src="{% url 'content_studio_media_serve' asset.id %}" alt="{{ asset.alt_text }}" class="img-fluid rounded mt-1" style="height: 68px; object-fit: cover; width: 100%;">
+                                    {% else %}
+                                        <div class="bg-dark text-white rounded d-flex align-items-center justify-content-center mt-1" style="height: 68px;">
+                                            <i class="fa-solid fa-film fa-lg"></i>
+                                        </div>
+                                    {% endif %}
+                                    <div class="small text-truncate mt-1">{{ asset.title|default:asset.original_filename }}</div>
+                                </label>
+                            </div>
+                            {% empty %}
+                            <div class="col-12 text-muted small">No media uploaded yet. Upload an image or video above.</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scheduling & Actions -->
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-header bg-white border-bottom py-3">
+                        <h6 class="fw-bold mb-0"><i class="fa-solid fa-calendar-check text-primary me-2"></i>4. Review, Schedule or Publish</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 align-items-end mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Schedule Date &amp; Time</label>
+                                <input type="datetime-local" name="scheduled_datetime" class="form-control"
+                                       value="{% if prefill_date %}{{ prefill_date }}T10:00{% endif %}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-semibold">Timezone</label>
+                                <select name="timezone" class="form-select">
+                                    {% for tz in timezones %}
+                                    <option value="{{ tz }}" {% if post and post.timezone == tz %}selected{% elif not post and studio_settings.default_timezone == tz %}selected{% endif %}>{{ tz }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" name="action" value="save_draft" class="btn btn-outline-secondary">
+                                <i class="fa-regular fa-floppy-disk me-1"></i>Save Draft
+                            </button>
+                            <button type="submit" name="action" value="submit_approval" class="btn btn-outline-warning text-dark">
+                                <i class="fa-solid fa-user-check me-1"></i>Submit for Approval
+                            </button>
+                            {% if can_schedule %}
+                            <button type="submit" name="action" value="schedule" class="btn btn-primary">
+                                <i class="fa-solid fa-clock me-1"></i>Schedule Post
+                            </button>
+                            {% endif %}
+                            {% if can_publish %}
+                            <button type="submit" name="action" value="publish_now" class="btn btn-success">
+                                <i class="fa-solid fa-paper-plane me-1"></i>Publish Now
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Platform Preview Column -->
+            <div class="col-lg-5">
+                <div class="sticky-top" style="top: 80px;">
+                    <div class="card border-0 shadow-sm rounded-3 mb-3">
+                        <div class="card-header bg-white border-bottom py-2 d-flex justify-content-between align-items-center">
+                            <span class="fw-bold small"><i class="fa-brands fa-facebook text-primary me-1"></i>Facebook Page Live Preview</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center me-2" style="width: 36px; height: 36px;">
+                                    <i class="fa-brands fa-facebook-f"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-bold small">{{ business.name }}</div>
+                                    <div class="text-muted" style="font-size: 11px;">Just now · <i class="fa-solid fa-earth-americas"></i></div>
+                                </div>
+                            </div>
+                            <p id="preview-fb-caption" class="small mb-2" style="white-space: pre-wrap;">Your post caption will appear here...</p>
+                            <div id="preview-fb-media" class="rounded bg-light text-center p-2 d-none">
+                                <img id="preview-fb-img" src="" class="img-fluid rounded" style="max-height: 220px;">
+                            </div>
+                            <div id="preview-fb-link" class="border rounded p-2 small bg-light mt-2 d-none"></div>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm rounded-3">
+                        <div class="card-header bg-white border-bottom py-2">
+                            <span class="fw-bold small"><i class="fa-brands fa-instagram text-danger me-1"></i>Instagram Professional Live Preview</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-2">
+                                <div class="rounded-circle bg-danger text-white d-flex align-items-center justify-content-center me-2" style="width: 32px; height: 32px;">
+                                    <i class="fa-brands fa-instagram"></i>
+                                </div>
+                                <div class="fw-bold small">{{ business.name|slugify }}</div>
+                            </div>
+                            <div id="preview-ig-media" class="bg-light rounded text-center p-4 mb-2 text-muted small">
+                                Attach an image or video for Instagram feed/Reels
+                            </div>
+                            <p id="preview-ig-caption" class="small mb-0" style="white-space: pre-wrap;">Caption + hashtags...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- AI Generate Modal -->
+<div class="modal fade" id="aiGenerateModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i>AI Social Post Assistant</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Topic or Campaign Goal *</label>
+                    <textarea id="ai-prompt-input" rows="3" class="form-control" placeholder="Describe the offer, announcement, educational tip, or product showcase..."></textarea>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Tone</label>
+                        <select id="ai-tone-input" class="form-select form-select-sm">
+                            <option value="FRIENDLY">Friendly</option>
+                            <option value="PROMOTIONAL">Promotional</option>
+                            <option value="PROFESSIONAL">Professional</option>
+                            <option value="EDUCATIONAL">Educational</option>
+                            <option value="STORYTELLING">Storytelling</option>
+                            <option value="SHORT">Short &amp; Punchy</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Language</label>
+                        <select id="ai-lang-input" class="form-select form-select-sm">
+                            <option value="English">English</option>
+                            <option value="Bengali">Bengali</option>
+                            <option value="Banglish (English + Bengali)">Banglish</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-check small">
+                    <input class="form-check-input" type="checkbox" id="ai-kb-input" checked>
+                    <label class="form-check-label" for="ai-kb-input">Ground with Knowledge Base &amp; Active Products</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                <button type="button" id="btn-run-ai-generate" class="btn btn-primary btn-sm">Generate Draft</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const captionEl = document.getElementById('id_base_caption');
+    const hashtagsEl = document.getElementById('id_base_hashtags');
+    const linkEl = document.getElementById('id_link_url');
+    const counterEl = document.getElementById('caption-char-counter');
+
+    function updatePreviews() {
+        const cap = captionEl.value || '';
+        const tags = hashtagsEl.value || '';
+        const combined = tags.trim() ? (cap.trim() ? cap + '\n\n' + tags.trim() : tags.trim()) : cap;
+        counterEl.textContent = combined.length + ' chars (IG limit: 2,200)';
+        counterEl.classList.toggle('text-danger', combined.length > 2200);
+
+        document.getElementById('preview-fb-caption').textContent = combined || 'Your post caption will appear here...';
+        document.getElementById('preview-ig-caption').textContent = combined || 'Caption + hashtags...';
+
+        const linkBox = document.getElementById('preview-fb-link');
+        if (linkEl.value.trim()) {
+            linkBox.textContent = linkEl.value.trim();
+            linkBox.classList.remove('d-none');
+        } else {
+            linkBox.classList.add('d-none');
+        }
+
+        const checkedAsset = document.querySelector('.shared-asset-cb:checked');
+        const fbMedia = document.getElementById('preview-fb-media');
+        const fbImg = document.getElementById('preview-fb-img');
+        const igMedia = document.getElementById('preview-ig-media');
+        if (checkedAsset && checkedAsset.dataset.img) {
+            fbImg.src = checkedAsset.dataset.img;
+            fbMedia.classList.remove('d-none');
+            igMedia.innerHTML = `<img src="${checkedAsset.dataset.img}" class="img-fluid rounded" style="max-height:220px;">`;
+        } else if (checkedAsset && checkedAsset.dataset.type === 'VIDEO') {
+            fbMedia.classList.add('d-none');
+            igMedia.innerHTML = `<div class="py-4 text-dark"><i class="fa-solid fa-film fa-2x mb-1"></i><div>${checkedAsset.dataset.name}</div></div>`;
+        } else {
+            fbMedia.classList.add('d-none');
+            igMedia.textContent = 'Attach an image or video for Instagram feed/Reels';
+        }
+    }
+
+    captionEl.addEventListener('input', updatePreviews);
+    hashtagsEl.addEventListener('input', updatePreviews);
+    linkEl.addEventListener('input', updatePreviews);
+    document.querySelectorAll('.shared-asset-cb').forEach(cb => cb.addEventListener('change', updatePreviews));
+    updatePreviews();
+
+    document.querySelectorAll('.insert-hc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const cur = hashtagsEl.value.trim();
+            hashtagsEl.value = (cur ? cur + ' ' : '') + btn.dataset.tags.trim();
+            updatePreviews();
+        });
+    });
+
+    document.getElementById('btn-run-ai-generate')?.addEventListener('click', async () => {
+        const prompt = document.getElementById('ai-prompt-input').value.trim();
+        if (!prompt) { alert('Enter a prompt first.'); return; }
+        const btn = document.getElementById('btn-run-ai-generate');
+        btn.disabled = true;
+        const resp = await fetch('{% url "content_studio_api_ai_caption" %}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify({
+                prompt,
+                tone: document.getElementById('ai-tone-input').value,
+                language: document.getElementById('ai-lang-input').value,
+                include_kb: document.getElementById('ai-kb-input').checked
+            })
+        });
+        const data = await resp.json();
+        btn.disabled = false;
+        if (data.success) {
+            captionEl.value = data.caption + (data.cta ? '\n\n' + data.cta : '');
+            if (data.hashtags && data.hashtags.length) {
+                hashtagsEl.value = data.hashtags.map(t => '#' + t).join(' ');
+            }
+            document.getElementById('id_ai_generated').value = '1';
+            document.getElementById('ai-review-banner').classList.remove('d-none');
+            updatePreviews();
+            bootstrap.Modal.getInstance(document.getElementById('aiGenerateModal'))?.hide();
+        } else {
+            alert(data.error || 'AI generation failed.');
+        }
+    });
+
+    document.querySelectorAll('.ai-rewrite-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (!captionEl.value.trim()) { alert('Enter a caption first.'); return; }
+            btn.disabled = true;
+            const resp = await fetch('{% url "content_studio_api_ai_rewrite" %}', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+                body: JSON.stringify({ caption: captionEl.value, action: btn.dataset.action })
+            });
+            const data = await resp.json();
+            btn.disabled = false;
+            if (data.success) {
+                captionEl.value = data.rewritten_text;
+                document.getElementById('id_ai_generated').value = '1';
+                document.getElementById('ai-review-banner').classList.remove('d-none');
+                updatePreviews();
+            } else {
+                alert(data.error || 'AI rewrite failed.');
+            }
+        });
+    });
+
+    document.getElementById('btn-ai-hashtags')?.addEventListener('click', async () => {
+        const topic = captionEl.value.trim() || document.getElementById('id_title').value.trim();
+        if (!topic) { alert('Enter a title or caption first.'); return; }
+        const resp = await fetch('{% url "content_studio_api_ai_hashtags" %}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify({ topic })
+        });
+        const data = await resp.json();
+        if (data.success && data.hashtags) {
+            hashtagsEl.value = data.hashtags.map(t => '#' + t).join(' ');
+            updatePreviews();
+        } else {
+            alert(data.error || 'AI hashtag generation failed.');
+        }
+    });
+
+    document.getElementById('btn-quick-upload')?.addEventListener('click', async () => {
+        const fileInput = document.getElementById('quick-media-file');
+        if (!fileInput.files.length) { alert('Choose an image or video file.'); return; }
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+        fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        const resp = await fetch('{% url "content_studio_media_upload" %}', {
+            method: 'POST',
+            headers: {'X-Requested-With': 'XMLHttpRequest'},
+            body: fd
+        });
+        const data = await resp.json();
+        if (data.success) {
+            window.location.reload();
+        } else {
+            alert(data.error || 'Upload failed.');
+        }
+    });
+})();
+</script>
+{% endblock %}

@@ -2,4 +2,4 @@ from django.apps import AppConfig
 
 
 class SocialMediaConfig(AppConfig):
-    name = 'social_media'
+    name = 'apps.social_media'

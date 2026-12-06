@@ -1,0 +1,112 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Knowledge Base Indexing & Search History — SocialReach AI{% endblock %}
+{% block page_title %}Knowledge Base History{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Indexing History & Search Audit Logs</h4>
+            <p class="text-muted mb-0">Review Celery background indexing jobs, token usage, and live customer retrieval logs.</p>
+        </div>
+        <a href="{% url 'business_knowledge_base' %}" class="btn btn-light border btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to KB
+        </a>
+    </div>
+
+    <!-- Background Indexing Jobs Table -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+        <div class="card-header bg-white border-0 py-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-bars-progress text-primary me-2"></i>Recent Indexing Jobs</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Job ID</th>
+                        <th>Source</th>
+                        <th>Chunks Created</th>
+                        <th>Tokens / Cost</th>
+                        <th>Duration</th>
+                        <th>Status</th>
+                        <th>Started</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for j in jobs %}
+                    <tr>
+                        <td class="font-monospace small text-muted">{{ j.job_id|default:j.id }}</td>
+                        <td>
+                            <div class="fw-semibold text-dark">{{ j.source.title|default:"Knowledge Source" }}</div>
+                            <span class="badge bg-light text-muted border">{{ j.source.get_source_type_display }}</span>
+                        </td>
+                        <td>{{ j.chunks_created }} chunks</td>
+                        <td class="small text-muted">
+                            <div>{{ j.tokens_used }} tokens</div>
+                            <div class="text-success">${{ j.cost_usd|floatformat:5 }}</div>
+                        </td>
+                        <td class="small text-muted">{{ j.duration_seconds|floatformat:2 }}s</td>
+                        <td>
+                            {% if j.status == 'COMPLETED' %}
+                                <span class="badge bg-success-subtle text-success">Completed</span>
+                            {% elif j.status == 'PROCESSING' or j.status == 'QUEUED' %}
+                                <span class="badge bg-warning-subtle text-warning">Processing</span>
+                            {% elif j.status == 'FAILED' %}
+                                <span class="badge bg-danger-subtle text-danger" title="{{ j.error_message }}">Failed</span>
+                            {% else %}
+                                <span class="badge bg-light text-muted">{{ j.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ j.created_at|timesince }} ago</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">No indexing jobs recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Search Telemetry Logs Table -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white">
+        <div class="card-header bg-white border-0 py-3">
+            <h6 class="fw-bold mb-0 text-dark"><i class="fa-solid fa-clock-rotate-left text-warning me-2"></i>RAG Customer Search Logs</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Query Text</th>
+                        <th>Chunks Retrieved</th>
+                        <th>Top Score</th>
+                        <th>Execution Time</th>
+                        <th>Logged At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in searches %}
+                    <tr>
+                        <td class="fw-medium text-dark small" style="max-width: 320px;">
+                            "{{ s.query_text }}"
+                        </td>
+                        <td>
+                            <span class="badge bg-primary-subtle text-primary">{{ s.chunks_retrieved }} Chunks</span>
+                        </td>
+                        <td class="small text-muted">{{ s.top_similarity_score|floatformat:2 }}</td>
+                        <td class="small text-muted">{{ s.execution_time_ms }} ms</td>
+                        <td class="small text-muted">{{ s.created_at|timesince }} ago</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">No customer searches recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

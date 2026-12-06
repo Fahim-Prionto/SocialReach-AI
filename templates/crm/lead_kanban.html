@@ -1,0 +1,174 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Sales Pipeline Kanban — SocialReach AI{% endblock %}
+{% block page_title %}Sales Pipeline Kanban{% endblock %}
+{% block breadcrumb_item %}Sales Pipeline{% endblock %}
+
+{% block extra_css %}
+<style>
+.kanban-board-wrapper {
+    display: flex;
+    overflow-x: auto;
+    gap: 1rem;
+    padding-bottom: 1.5rem;
+    min-height: calc(100vh - 210px);
+}
+.kanban-column {
+    flex: 0 0 310px;
+    background: #f1f5f9;
+    border-radius: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    max-height: 80vh;
+}
+.kanban-col-header {
+    padding: 0.85rem 1rem;
+    border-top: 3px solid #6366f1;
+    border-radius: 0.75rem 0.75rem 0 0;
+    background: #ffffff;
+}
+.kanban-cards-container {
+    padding: 0.75rem;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 180px;
+}
+.kanban-card {
+    background: #ffffff;
+    border-radius: 0.5rem;
+    padding: 0.85rem;
+    margin-bottom: 0.75rem;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    cursor: grab;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kanban-card:hover {
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+.kanban-card.dragging {
+    opacity: 0.5;
+    border: 2px dashed #6366f1;
+}
+.kanban-cards-container.drag-over {
+    background: rgba(99, 102, 241, 0.08);
+    border-radius: 0.5rem;
+}
+</style>
+{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <div class="btn-group btn-group-sm" role="group">
+        <a href="{% url 'crm_lead_list' %}" class="btn btn-outline-primary"><i class="fa-solid fa-list me-1"></i>Table</a>
+        <a href="{% url 'crm_lead_kanban' %}" class="btn btn-primary active"><i class="fa-solid fa-table-columns me-1"></i>Kanban</a>
+    </div>
+    <a href="{% url 'crm_pipeline_stages' %}" class="btn btn-outline-secondary btn-sm shadow-sm"><i class="fa-solid fa-gear me-1"></i>Manage Stages</a>
+    <a href="{% url 'crm_lead_create' %}" class="btn btn-primary btn-sm shadow-sm"><i class="fa-solid fa-plus me-1"></i>Add Lead</a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="kanban-board-wrapper">
+    {% for col in kanban_columns %}
+    <div class="kanban-column shadow-sm">
+        <div class="kanban-col-header" style="border-top-color: {{ col.stage.color|default:'#6366f1' }};">
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-bold small text-dark">{{ col.stage.name }}</span>
+                <span class="badge bg-light text-dark border">{{ col.leads|length }}</span>
+            </div>
+            <div class="text-muted small mt-1" style="font-size: 0.72rem;">
+                Vol: <strong class="text-dark">{{ crm_settings.currency_symbol }} {{ col.stage_value|floatformat:2 }}</strong>
+            </div>
+        </div>
+        <div class="kanban-cards-container" data-stage-id="{{ col.stage.id }}">
+            {% for l in col.leads %}
+            <div class="kanban-card" draggable="true" data-lead-id="{{ l.id }}">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <a href="{% url 'crm_lead_detail' l.pk %}" class="fw-bold text-dark text-decoration-none small">{{ l.name }}</a>
+                    {% if l.priority == 'URGENT' %}<span class="badge bg-danger" style="font-size: 0.6rem;">Urgent</span>
+                    {% elif l.priority == 'HIGH' %}<span class="badge bg-warning text-dark" style="font-size: 0.6rem;">High</span>
+                    {% else %}<span class="badge bg-light text-muted border" style="font-size: 0.6rem;">{{ l.get_priority_display }}</span>{% endif %}
+                </div>
+                {% if l.company_name %}
+                <div class="text-muted small mb-2" style="font-size: 0.72rem;"><i class="fa-solid fa-building me-1"></i>{{ l.company_name }}</div>
+                {% endif %}
+                <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                    <span class="fw-bold text-primary small">{{ crm_settings.currency_symbol }} {{ l.estimated_value|default:"0.00" }}</span>
+                    <span class="text-muted" style="font-size: 0.7rem;"><i class="fa-solid fa-calendar me-1"></i>{{ l.expected_close_date|default:"No Date" }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let draggedCard = null;
+
+    document.querySelectorAll('.kanban-card').forEach(card => {
+        card.addEventListener('dragstart', (e) => {
+            draggedCard = card;
+            card.classList.add('dragging');
+            e.dataTransfer.setData('text/plain', card.dataset.leadId);
+        });
+
+        card.addEventListener('dragend', () => {
+            draggedCard = null;
+            card.classList.remove('dragging');
+            document.querySelectorAll('.kanban-cards-container').forEach(c => c.classList.remove('drag-over'));
+        });
+    });
+
+    document.querySelectorAll('.kanban-cards-container').forEach(container => {
+        container.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            container.classList.add('drag-over');
+        });
+
+        container.addEventListener('dragleave', () => {
+            container.classList.remove('drag-over');
+        });
+
+        container.addEventListener('drop', (e) => {
+            e.preventDefault();
+            container.classList.remove('drag-over');
+            if (!draggedCard) return;
+
+            const leadId = draggedCard.dataset.leadId;
+            const targetStageId = container.dataset.stageId;
+
+            container.appendChild(draggedCard);
+
+            // Send AJAX update to backend
+            fetch('{% url "crm_lead_update_stage" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({
+                    lead_id: leadId,
+                    stage_id: targetStageId
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status !== 'success') {
+                    alert('Error updating stage: ' + (data.message || 'Unknown error'));
+                    window.location.reload();
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                window.location.reload();
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

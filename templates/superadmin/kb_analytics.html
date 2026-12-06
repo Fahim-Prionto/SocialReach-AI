@@ -1,0 +1,208 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Super Admin — Knowledge Base & RAG Engine{% endblock %}
+{% block page_title %}Platform Knowledge Base & Vector Governance{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'superadmin_ai_analytics' %}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+    <i class="fa-solid fa-robot"></i>
+    <span>AI Intelligence Analytics</span>
+</a>
+<a href="{% url 'superadmin_dashboard' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2">
+    <i class="fa-solid fa-gauge-high"></i>
+    <span>Platform Overview</span>
+</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">
+                <i class="fa-solid fa-brain text-primary me-2"></i>Platform Knowledge Base & RAG Governance
+            </h4>
+            <p class="text-muted mb-0">Cross-tenant monitoring of vector embeddings, indexing pipelines, document volumes, and retrieval activity.</p>
+        </div>
+    </div>
+
+    <!-- Vector Engine Status Banner -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-3 mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle {% if vector_engine_status.has_pgvector %}bg-success bg-opacity-10 text-success{% else %}bg-warning bg-opacity-10 text-warning{% endif %} p-3">
+                    <i class="fa-solid fa-server fa-lg"></i>
+                </div>
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold text-dark">Vector Retrieval Engine:</span>
+                        {% if vector_engine_status.has_pgvector %}
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                <i class="fa-solid fa-check-circle me-1"></i>PostgreSQL pgvector (Active)
+                            </span>
+                        {% else %}
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                                <i class="fa-solid fa-circle-exclamation me-1"></i>NumPy Cosine Engine (Development Fallback)
+                            </span>
+                        {% endif %}
+                    </div>
+                    <small class="text-muted">
+                        Embedding Dimension: <strong>{{ vector_engine_status.expected_dimension }}d</strong> | 
+                        Default Model: <strong>{{ vector_engine_status.embedding_model }}</strong> | 
+                        Total KB Storage: <strong>{{ storage_mb }} MB</strong> | 
+                        Cumulative Tokens: <strong>{{ total_tokens_used|default:"0" }}</strong> (~${{ total_cost_usd|default:"0.00" }})
+                    </small>
+                </div>
+            </div>
+            {% if vector_engine_status.production_warning %}
+                <span class="badge bg-danger-subtle text-danger p-2 small">
+                    <i class="fa-solid fa-triangle-exclamation me-1"></i>Production Alert: Install pgvector extension on DB
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Platform Stats Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Total Businesses Using KB</span>
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2">
+                        <i class="fa-solid fa-building fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ businesses_with_kb }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">Active tenant knowledge bases</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Total Indexed Chunks</span>
+                    <div class="rounded-circle bg-success bg-opacity-10 text-success p-2">
+                        <i class="fa-solid fa-cubes-stacked fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_chunks }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">Across {{ total_sources }} sources</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Indexing Job Success</span>
+                    <div class="rounded-circle bg-info bg-opacity-10 text-info p-2">
+                        <i class="fa-solid fa-check-double fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ job_success_rate }}%</h3>
+                <span class="small text-muted mt-1 d-inline-block">{{ job_completed }} completed / {{ job_failed }} failed</span>
+            </div>
+        </div>
+
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Total Searches Logged</span>
+                    <div class="rounded-circle bg-warning bg-opacity-10 text-warning p-2">
+                        <i class="fa-solid fa-magnifying-glass-arrow-right fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_searches }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">RAG query retrievals</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tables Row: Top Businesses and Recent Jobs -->
+    <div class="row g-4">
+        <!-- Top Businesses by Sources -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="fa-solid fa-ranking-star text-primary me-2"></i>Top Businesses by Knowledge Sources
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light small">
+                                <tr>
+                                    <th>Business</th>
+                                    <th>Sources</th>
+                                    <th>Owner</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for b in top_businesses %}
+                                <tr>
+                                    <td class="fw-semibold text-dark">{{ b.name }}</td>
+                                    <td><span class="badge bg-primary-subtle text-primary">{{ b.source_count }}</span></td>
+                                    <td class="small text-muted">{{ b.owner.email }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center py-4 text-muted">No business knowledge sources found.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Indexing Jobs Across Platform -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                <div class="card-header bg-white border-0 py-3">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="fa-solid fa-bars-progress text-success me-2"></i>Recent Platform Indexing Jobs
+                    </h6>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light small">
+                                <tr>
+                                    <th>Business</th>
+                                    <th>Source</th>
+                                    <th>Chunks</th>
+                                    <th>Status</th>
+                                    <th>Time</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for j in recent_jobs %}
+                                <tr>
+                                    <td class="fw-semibold text-dark">{{ j.business.name }}</td>
+                                    <td class="small text-muted">{{ j.source.title|default:"Doc" }}</td>
+                                    <td>{{ j.chunks_created }}</td>
+                                    <td>
+                                        {% if j.status == 'COMPLETED' %}
+                                            <span class="badge bg-success-subtle text-success">Completed</span>
+                                        {% elif j.status == 'FAILED' %}
+                                            <span class="badge bg-danger-subtle text-danger" title="{{ j.error_message }}">Failed</span>
+                                        {% else %}
+                                            <span class="badge bg-warning-subtle text-warning">{{ j.status }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="small text-muted">{{ j.created_at|timesince }} ago</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">No indexing jobs recorded.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

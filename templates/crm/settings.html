@@ -1,0 +1,55 @@
+{% extends "base_dashboard.html" %}
+{% block title %}CRM Settings — SocialReach AI{% endblock %}
+{% block page_title %}CRM Workspace Settings{% endblock %}
+{% block breadcrumb_item %}Settings{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-sliders text-primary me-2"></i>Configure CRM & Sales Settings</h5>
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Default Currency Symbol</label>
+                        <input type="text" name="currency_symbol" class="form-control form-control-sm" value="{{ crm_settings.currency_symbol|default:'৳' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Default Currency Code</label>
+                        <input type="text" name="currency_code" class="form-control form-control-sm" value="{{ crm_settings.currency_code|default:'BDT' }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Invoice Number Prefix</label>
+                        <input type="text" name="invoice_prefix" class="form-control form-control-sm" value="{{ crm_settings.invoice_prefix|default:'INV-' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Quotation Number Prefix</label>
+                        <input type="text" name="quotation_prefix" class="form-control form-control-sm" value="{{ crm_settings.quotation_prefix|default:'QT-' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Default Tax Rate (%)</label>
+                        <input type="number" step="0.01" name="default_tax_rate" class="form-control form-control-sm" value="{{ crm_settings.default_tax_rate|default:'0.00' }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Follow-up Reminder (Hours Before)</label>
+                        <input type="number" name="followup_reminder_hours" class="form-control form-control-sm" value="{{ crm_settings.followup_reminder_hours|default:2 }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Commission Calculation Basis</label>
+                        <select name="commission_basis" class="form-select form-select-sm">
+                            <option value="SALE_COMPLETED" {% if crm_settings.commission_basis == 'SALE_COMPLETED' %}selected{% endif %}>On Completed Sale</option>
+                            <option value="PAYMENT_COLLECTED" {% if crm_settings.commission_basis == 'PAYMENT_COLLECTED' %}selected{% endif %}>On Collected Payment</option>
+                        </select>
+                    </div>
+                    <div class="col-12 mt-4 text-end">
+                        <button type="submit" class="btn btn-primary btn-sm px-4 shadow-sm">
+                            <i class="fa-solid fa-floppy-disk me-1"></i>Save Settings
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

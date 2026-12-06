@@ -1,0 +1,83 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Schedule Follow-up — SocialReach AI{% endblock %}
+{% block page_title %}Schedule Follow-up{% endblock %}
+{% block breadcrumb_item %}Schedule Follow-up{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Follow-up Title / Purpose *</label>
+                    <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g. Call to finalize order contract" required>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Related Customer</label>
+                        <select name="customer_id" class="form-select form-select-sm">
+                            <option value="">— None —</option>
+                            {% for c in customers %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Related Lead</label>
+                        <select name="lead_id" class="form-select form-select-sm">
+                            <option value="">— None —</option>
+                            {% for l in leads %}
+                            <option value="{{ l.id }}" {% if preselected_lead_id == l.id|stringformat:"s" %}selected{% endif %}>{{ l.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Interaction Type *</label>
+                        <select name="followup_type" class="form-select form-select-sm">
+                            <option value="CALL">Phone Call</option>
+                            <option value="WHATSAPP">WhatsApp</option>
+                            <option value="EMAIL">Email</option>
+                            <option value="MEETING">Meeting</option>
+                            <option value="TASK">Task / To-do</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Priority</label>
+                        <select name="priority" class="form-select form-select-sm">
+                            <option value="LOW">Low</option>
+                            <option value="MEDIUM" selected>Medium</option>
+                            <option value="HIGH">High</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Scheduled Date *</label>
+                        <input type="date" name="scheduled_date" class="form-control form-control-sm" value="{% now 'Y-m-d' %}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Scheduled Time</label>
+                        <input type="time" name="scheduled_time" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Assigned Employee</label>
+                        <select name="assigned_to_id" class="form-select form-select-sm">
+                            <option value="">— Current User —</option>
+                            {% for m in employees %}
+                            <option value="{{ m.id }}">{{ m.get_full_name|default:m.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Notes & Description</label>
+                        <textarea name="description" class="form-control form-control-sm" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <a href="{% url 'crm_followup_list' %}" class="btn btn-light btn-sm">Cancel</a>
+                    <button type="submit" class="btn btn-primary btn-sm px-4">Save Follow-up</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

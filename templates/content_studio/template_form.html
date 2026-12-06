@@ -1,0 +1,45 @@
+{% extends "base_dashboard.html" %}
+{% block title %}{% if is_edit %}Edit Template{% else %}New Template{% endif %} — Content Studio{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Content Template{% else %}Create Content Template{% endif %}{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="templates" %}
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-4">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Template Name</label>
+                            {{ form.name }}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Category</label>
+                            {{ form.category }}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Description</label>
+                            {{ form.description }}
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Default Caption</label>
+                            {{ form.default_caption }}
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Default Hashtags</label>
+                            {{ form.default_hashtags_csv }}
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Save Template</button>
+                            <a href="{% url 'content_studio_templates' %}" class="btn btn-outline-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

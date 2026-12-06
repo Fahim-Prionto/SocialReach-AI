@@ -1,0 +1,320 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Business Knowledge Base — SocialReach AI{% endblock %}
+{% block page_title %}Knowledge Base & RAG Engine{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'kb_testing' %}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-flask-vial me-1"></i>Knowledge Testing
+    </a>
+    <a href="{% url 'kb_document_upload' %}" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-file-arrow-up me-1"></i>Upload Document
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <!-- Header banner -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">
+                <i class="fa-solid fa-brain text-primary me-2"></i>Business Knowledge Base & RAG
+            </h4>
+            <p class="text-muted mb-0">
+                Ground your autonomous AI replies in authoritative business data. Manage FAQs, products, policies, documents, and external web sources.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'kb_settings' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="fa-solid fa-sliders me-1"></i>RAG Settings
+            </a>
+            <a href="{% url 'kb_history' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="fa-solid fa-clock-rotate-left me-1"></i>History
+            </a>
+        </div>
+    </div>
+
+    <!-- Navigation Pills -->
+    <ul class="nav nav-pills mb-4 gap-2 border-bottom pb-3">
+        <li class="nav-item">
+            <a class="nav-link active" href="{% url 'business_knowledge_base' %}">
+                <i class="fa-solid fa-gauge-high me-1"></i>Overview
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_sources_list' %}">
+                <i class="fa-solid fa-layer-group me-1"></i>All Sources ({{ total_sources }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_faqs' %}">
+                <i class="fa-solid fa-circle-question me-1"></i>FAQs ({{ faq_count }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_products' %}">
+                <i class="fa-solid fa-box-open me-1"></i>Products ({{ product_count }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_services' %}">
+                <i class="fa-solid fa-hand-holding-heart me-1"></i>Services ({{ service_count }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_policies' %}">
+                <i class="fa-solid fa-shield-halved me-1"></i>Policies ({{ policy_count }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_documents' %}">
+                <i class="fa-solid fa-file-lines me-1"></i>Documents ({{ uploaded_docs }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_websites' %}">
+                <i class="fa-solid fa-globe me-1"></i>Websites ({{ website_count }})
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" href="{% url 'kb_testing' %}">
+                <i class="fa-solid fa-flask-vial me-1"></i>Testing
+            </a>
+        </li>
+    </ul>
+
+    <!-- Metrics Cards Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 p-3 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Total Sources</span>
+                    <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2">
+                        <i class="fa-solid fa-layer-group fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_sources }}</h3>
+                <span class="small text-success mt-1 d-inline-block">
+                    <i class="fa-solid fa-circle-check me-1"></i>{{ active_sources }} active
+                </span>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 p-3 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Indexed Chunks</span>
+                    <div class="rounded-circle bg-success bg-opacity-10 text-success p-2">
+                        <i class="fa-solid fa-cubes-stacked fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ total_chunks }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">
+                    <i class="fa-solid fa-bolt me-1"></i>Vectorized & search-ready
+                </span>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 p-3 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Documents & Files</span>
+                    <div class="rounded-circle bg-info bg-opacity-10 text-info p-2">
+                        <i class="fa-solid fa-file-pdf fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ uploaded_docs }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">
+                    <i class="fa-solid fa-hard-drive me-1"></i>{{ storage_mb }} MB storage
+                </span>
+            </div>
+        </div>
+
+        <div class="col-6 col-lg-3">
+            <div class="card border-0 shadow-sm rounded-3 h-100 p-3 bg-white">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-muted small fw-semibold text-uppercase">Retrievals Logged</span>
+                    <div class="rounded-circle bg-warning bg-opacity-10 text-warning p-2">
+                        <i class="fa-solid fa-magnifying-glass-arrow-right fa-fw"></i>
+                    </div>
+                </div>
+                <h3 class="fw-bold mb-0 text-dark">{{ search_activity_count }}</h3>
+                <span class="small text-muted mt-1 d-inline-block">
+                    {% if last_indexed_time %}
+                        Last indexed: {{ last_indexed_time|timesince }} ago
+                    {% else %}
+                        No indexing jobs yet
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <a href="{% url 'kb_faq_create' %}" class="card border-0 shadow-sm rounded-3 p-3 text-decoration-none h-100 bg-white hover-card">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-3 fs-5">
+                        <i class="fa-solid fa-circle-question"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark">Add FAQ</div>
+                        <div class="small text-muted">Create questions & answers</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3">
+            <a href="{% url 'kb_product_create' %}" class="card border-0 shadow-sm rounded-3 p-3 text-decoration-none h-100 bg-white hover-card">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-success bg-opacity-10 text-success p-3 fs-5">
+                        <i class="fa-solid fa-tag"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark">Add Product</div>
+                        <div class="small text-muted">SKU, pricing & specs</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3">
+            <a href="{% url 'kb_documents' %}" class="card border-0 shadow-sm rounded-3 p-3 text-decoration-none h-100 bg-white hover-card">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-info bg-opacity-10 text-info p-3 fs-5">
+                        <i class="fa-solid fa-file-arrow-up"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark">Upload Document</div>
+                        <div class="small text-muted">PDF, Word, Excel, CSV</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-3">
+            <a href="{% url 'kb_websites' %}" class="card border-0 shadow-sm rounded-3 p-3 text-decoration-none h-100 bg-white hover-card">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-3 bg-warning bg-opacity-10 text-warning p-3 fs-5">
+                        <i class="fa-solid fa-globe"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-dark">Import Website</div>
+                        <div class="small text-muted">Crawl URL into vector store</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Recent Sources & Activity Tables -->
+    <div class="row g-4">
+        <!-- Recent Knowledge Sources -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="fa-solid fa-list-check text-primary me-2"></i>Active Knowledge Sources
+                    </h6>
+                    <a href="{% url 'kb_sources_list' %}" class="small text-primary text-decoration-none fw-semibold">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead class="table-light small">
+                                <tr>
+                                    <th>Source</th>
+                                    <th>Type</th>
+                                    <th>Chunks</th>
+                                    <th>Status</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for src in recent_sources %}
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold text-dark">{{ src.title }}</div>
+                                        <div class="text-muted small">{{ src.updated_at|timesince }} ago</div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border">{{ src.get_source_type_display }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-secondary-subtle text-secondary">{{ src.chunk_count }}</span>
+                                    </td>
+                                    <td>
+                                        {% if src.status == 'INDEXED' %}
+                                            <span class="badge bg-success-subtle text-success">Indexed</span>
+                                        {% elif src.status == 'PROCESSING' or src.status == 'QUEUED' %}
+                                            <span class="badge bg-warning-subtle text-warning">Processing</span>
+                                        {% elif src.status == 'FAILED' %}
+                                            <span class="badge bg-danger-subtle text-danger" title="{{ src.error_message }}">Failed</span>
+                                        {% else %}
+                                            <span class="badge bg-light text-muted">{{ src.get_status_display }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        <form action="{% url 'kb_source_reindex' src.id %}" method="post" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-link text-primary p-0 me-2" title="Re-index">
+                                                <i class="fa-solid fa-arrows-rotate"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        <i class="fa-solid fa-brain fs-3 mb-2 d-block text-secondary opacity-50"></i>
+                                        No knowledge sources added yet. Start by adding an FAQ or uploading a document!
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Search Activity -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 bg-white h-100">
+                <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 text-dark">
+                        <i class="fa-solid fa-clock-rotate-left text-warning me-2"></i>Recent RAG Searches
+                    </h6>
+                    <a href="{% url 'kb_history' %}" class="small text-primary text-decoration-none fw-semibold">Audit Logs</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for s in recent_searches %}
+                        <div class="list-group-item py-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="badge bg-primary-subtle text-primary">{{ s.chunks_retrieved }} Chunks</span>
+                                <span class="small text-muted">{{ s.execution_time_ms }} ms</span>
+                            </div>
+                            <div class="fw-medium text-dark small text-truncate" title="{{ s.query_text }}">
+                                "{{ s.query_text }}"
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                <span class="text-muted" style="font-size: 0.75rem;">Relevance: {{ s.top_similarity_score|floatformat:2 }}</span>
+                                <span class="text-muted" style="font-size: 0.75rem;">{{ s.created_at|timesince }} ago</span>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="fa-solid fa-magnifying-glass fs-3 mb-2 d-block text-secondary opacity-50"></i>
+                            No searches logged yet. Test a query in Knowledge Testing!
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

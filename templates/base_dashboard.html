@@ -1,0 +1,765 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+/* Sidebar customization for full 17 items */
+.sidebar {
+    width: 270px;
+    background: #0f172a;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1040;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+.sidebar-header-box {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.sidebar-nav-container {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 0.75rem 0.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.sidebar-nav-container::-webkit-scrollbar {
+    width: 5px;
+}
+.sidebar-nav-container::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+}
+.nav-section-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    padding: 0.6rem 0.85rem 0.25rem;
+}
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.85rem;
+    color: #94a3b8;
+    text-decoration: none;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: all 0.15s ease-in-out;
+    margin-bottom: 2px;
+}
+.sidebar-link:hover {
+    color: #f8fafc;
+    background: rgba(255, 255, 255, 0.06);
+}
+.sidebar-link.active {
+    color: #ffffff;
+    background: #6366f1;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+}
+/* Super Admin Active Link Highlight */
+.sidebar-superadmin .sidebar-link.active {
+    color: #ffffff;
+    background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.5) !important;
+}
+.sidebar-superadmin .sidebar-link:hover {
+    color: #ffffff;
+    background: rgba(239, 68, 68, 0.15);
+}
+/* Super Admin Header Brand Glow */
+.sidebar-superadmin .sidebar-header-box {
+    background: linear-gradient(180deg, rgba(220,38,38,0.18) 0%, transparent 100%);
+    border-bottom: 1px solid rgba(239, 68, 68, 0.3) !important;
+}
+/* Super Admin heading label pulse */
+.super-admin-badge-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(90deg, #dc2626, #ef4444);
+    color: #fff;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(220,38,38,0.5);
+    animation: super-admin-pulse 2.5s ease-in-out infinite;
+}
+@keyframes super-admin-pulse {
+    0%, 100% { box-shadow: 0 2px 8px rgba(220,38,38,0.5); }
+    50% { box-shadow: 0 2px 16px rgba(220,38,38,0.85); }
+}
+/* High-Visibility Logout Button */
+.sidebar-logout-btn {
+    background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+    border: 1.5px solid #ef4444 !important;
+    color: #ffffff !important;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.4rem 0.75rem;
+    border-radius: 7px;
+    transition: all 0.2s ease-in-out;
+    box-shadow: 0 2px 8px rgba(220,38,38,0.4);
+    letter-spacing: 0.02em;
+}
+.sidebar-logout-btn:hover {
+    background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+    border-color: #f87171 !important;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(220, 38, 38, 0.6) !important;
+}
+.sidebar-link i {
+    width: 18px;
+    text-align: center;
+    font-size: 0.95rem;
+}
+.sidebar-link .badge-nav {
+    margin-left: auto;
+    font-size: 0.7rem;
+    padding: 0.2rem 0.45rem;
+    border-radius: 9999px;
+}
+.sidebar-bottom {
+    padding: 0.85rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: #090d16;
+}
+.main-viewport {
+    margin-left: 270px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: #f8fafc;
+}
+.topbar-wrapper {
+    height: 64px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 1.75rem;
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+}
+.topbar-search {
+    max-width: 380px;
+    width: 100%;
+    position: relative;
+}
+.topbar-search i {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.875rem;
+}
+.topbar-search input {
+    padding-left: 2.35rem;
+    border-radius: 9999px;
+    background-color: #f1f5f9;
+    border-color: transparent;
+    font-size: 0.875rem;
+}
+.topbar-search input:focus {
+    background-color: #ffffff;
+    border-color: #6366f1;
+}
+.main-content-scroll {
+    flex: 1 1 auto;
+    padding: 1.75rem;
+}
+@media (max-width: 991.98px) {
+    .sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.25s ease-in-out;
+    }
+    .sidebar-open .sidebar {
+        transform: translateX(0);
+    }
+    .main-viewport {
+        margin-left: 0;
+    }
+    .topbar-search {
+        display: none;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex">
+    <!-- Collapsible Sidebar -->
+    <aside class="sidebar {% if '/superadmin/' in request.path or request.user.role == 'SUPER_ADMIN' or request.user.is_superuser %}sidebar-superadmin{% endif %}">
+        <!-- Brand Header -->
+        <div class="sidebar-header-box">
+            {% if '/superadmin/' in request.path or request.user.role == 'SUPER_ADMIN' or request.user.is_superuser %}
+            <div class="d-flex align-items-center justify-content-between">
+                <a href="{% url 'superadmin_dashboard' %}" class="d-flex align-items-center gap-2 text-decoration-none">
+                    <div class="rounded-3 bg-danger text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 36px; height: 36px;">
+                        <i class="fa-solid fa-shield-halved fa-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-white fw-bold fs-6 tracking-wide d-block">SocialReach AI</span>
+                        <span class="super-admin-badge-label"><i class="fa-solid fa-shield-halved"></i> SUPER ADMIN</span>
+                    </div>
+                </a>
+            </div>
+            {% else %}
+            <div class="d-flex align-items-center justify-content-between">
+                <a href="{% url 'business_dashboard' %}" class="d-flex align-items-center gap-2 text-decoration-none">
+                    <div class="rounded-3 bg-primary text-white d-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
+                        <i class="fa-solid fa-bolt-lightning fa-sm"></i>
+                    </div>
+                    <span class="text-white fw-bold fs-6 tracking-wide">SocialReach AI</span>
+                </a>
+            </div>
+
+            <!-- Current Active Business Info -->
+            {% if request.current_business %}
+            <div class="d-flex align-items-center gap-2 mt-3 p-2 rounded-2 bg-dark bg-opacity-50 border border-secondary border-opacity-25">
+                {% if request.current_business.logo %}
+                    <img src="{{ request.current_business.logo.url }}" alt="{{ request.current_business.name }}" class="rounded-circle" style="width: 28px; height: 28px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded-circle bg-secondary bg-opacity-50 text-white d-flex align-items-center justify-content-center fw-bold" style="width: 28px; height: 28px; font-size: 0.75rem;">
+                        {{ request.current_business.name|first|upper }}
+                    </div>
+                {% endif %}
+                <div class="overflow-hidden">
+                    <div class="text-white small fw-semibold text-truncate">{{ request.current_business.name }}</div>
+                    <div class="text-muted text-truncate" style="font-size: 0.7rem;">
+                        <i class="fa-solid fa-circle text-success me-1" style="font-size: 6px;"></i>Workspace Active
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+
+        <!-- Sidebar Navigation Menu -->
+        <div class="sidebar-nav-container">
+            {% if '/superadmin/' in request.path or request.user.role == 'SUPER_ADMIN' or request.user.is_superuser %}
+            <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• SUPER ADMIN PLATFORM MENU â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+            <div class="nav-section-title text-danger fw-bold" style="letter-spacing: 0.06em;">
+                <i class="fa-solid fa-shield-halved me-1"></i>Platform Governance
+            </div>
+
+            <!-- 1. Platform Overview -->
+            <a href="{% url 'superadmin_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Platform Overview</span>
+            </a>
+
+            <!-- 2. Organizations & Approvals -->
+            <a href="{% url 'superadmin_businesses' %}" class="sidebar-link {% if 'business' in request.resolver_match.url_name and 'superadmin' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-building-circle-check"></i>
+                <span>Organizations & Approvals</span>
+            </a>
+
+            <!-- 3. AI Intelligence Telemetry -->
+            <a href="{% url 'superadmin_ai_analytics' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_ai_analytics' %}active{% endif %}">
+                <i class="fa-solid fa-brain"></i>
+                <span>AI Intelligence</span>
+            </a>
+
+            <!-- 4. Knowledge Base Governance -->
+            <a href="{% url 'superadmin_knowledge_base' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_knowledge_base' %}active{% endif %}">
+                <i class="fa-solid fa-book-bookmark"></i>
+                <span>Knowledge Base</span>
+            </a>
+
+            <!-- 5. Automation Telemetry -->
+            <a href="{% url 'superadmin_automation' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_automation' %}active{% endif %}">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Automation Telemetry</span>
+            </a>
+
+            <!-- 6. Campaign Oversight -->
+            <a href="{% url 'superadmin_campaigns' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_campaigns' %}active{% endif %}">
+                <i class="fa-solid fa-bullhorn"></i>
+                <span>Campaign Oversight</span>
+            </a>
+
+            <!-- 6b. Content Studio Oversight -->
+            <a href="{% url 'superadmin_content_studio' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_content_studio' %}active{% endif %}">
+                <i class="fa-solid fa-photo-film"></i>
+                <span>Content Studio Oversight</span>
+            </a>
+
+            <!-- 7. Users & Governance -->
+            <a href="{% url 'superadmin_users' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_users' %}active{% endif %}">
+                <i class="fa-solid fa-users-gear"></i>
+                <span>Users</span>
+            </a>
+
+            <!-- 8. Subscriptions & Billing -->
+            <a href="{% url 'superadmin_billing' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_billing' %}active{% endif %}">
+                <i class="fa-solid fa-credit-card"></i>
+                <span>Subscriptions &amp; Billing</span>
+            </a>
+
+            <!-- 9. Integrations Health -->
+            <a href="{% url 'superadmin_integrations' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_integrations' %}active{% endif %}">
+                <i class="fa-solid fa-plug-circle-check"></i>
+                <span>Integrations</span>
+            </a>
+
+            <!-- 10. System Health -->
+            <a href="{% url 'superadmin_system_health' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_system_health' %}active{% endif %}">
+                <i class="fa-solid fa-heart-pulse"></i>
+                <span>System Health</span>
+            </a>
+
+            <!-- 11. Audit Logs -->
+            <a href="{% url 'superadmin_audit_logs' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_audit_logs' %}active{% endif %}">
+                <i class="fa-solid fa-clipboard-list"></i>
+                <span>Audit Logs</span>
+            </a>
+
+            <!-- 12. Platform Settings -->
+            <a href="{% url 'superadmin_settings' %}" class="sidebar-link {% if request.resolver_match.url_name == 'superadmin_settings' %}active{% endif %}">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Platform Settings</span>
+            </a>
+
+            <!-- 7. Return to Business Panel -->
+            {% if request.user.businesses.exists or request.user.owned_businesses.exists %}
+            <div class="mt-4 pt-3 border-top border-secondary border-opacity-25 px-1">
+                <a href="{% url 'business_dashboard' %}" class="sidebar-link text-info bg-info bg-opacity-10 border border-info border-opacity-25">
+                    <i class="fa-solid fa-briefcase text-info"></i>
+                    <span>Switch to Business Panel</span>
+                </a>
+            </div>
+            {% endif %}
+
+            {% else %}
+            <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• BUSINESS WORKSPACE MENU â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+            {% if request.user.role == 'SUPER_ADMIN' or request.user.is_superuser %}
+            <!-- Super Admin Portal Switcher (visible only to Super Admins visiting business panel) -->
+            <a href="{% url 'superadmin_dashboard' %}" class="sidebar-link text-danger bg-danger bg-opacity-10 border border-danger border-opacity-25 mb-3 fw-bold">
+                <i class="fa-solid fa-shield-halved text-danger"></i>
+                <span>Super Admin Portal</span>
+                <i class="fa-solid fa-arrow-right ms-auto fa-xs"></i>
+            </a>
+            {% endif %}
+
+            <div class="nav-section-title">Core Operations</div>
+
+            <!-- 1. Dashboard -->
+            <a href="{% url 'business_dashboard' %}" class="sidebar-link {% if request.resolver_match.url_name == 'business_dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-gauge-high"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <!-- 2. Unified Inbox -->
+            <a href="{% url 'unified_inbox' %}" class="sidebar-link {% if request.resolver_match.url_name == 'unified_inbox' %}active{% endif %}">
+                <i class="fa-solid fa-inbox"></i>
+                <span>Unified Inbox</span>
+            </a>
+
+            <!-- 3. Contacts -->
+            <a href="{% url 'contact_list' %}" class="sidebar-link {% if 'contact' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-address-book"></i>
+                <span>Contacts</span>
+            </a>
+
+            <!-- 4. CRM & Sales Collapsible Navigation -->
+            <div class="mb-1">
+                <a class="sidebar-link d-flex align-items-center justify-content-between {% if 'crm' in request.resolver_match.url_name or '/crm/' in request.path %}active{% endif %}" 
+                   data-bs-toggle="collapse" href="#crmCollapseMenu" role="button" 
+                   aria-expanded="{% if 'crm' in request.resolver_match.url_name or '/crm/' in request.path %}true{% else %}false{% endif %}" 
+                   aria-controls="crmCollapseMenu">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa-solid fa-users-viewfinder"></i>
+                        <span>CRM & Sales</span>
+                    </div>
+                    <i class="fa-solid fa-chevron-down fa-2xs"></i>
+                </a>
+                <div class="collapse {% if 'crm' in request.resolver_match.url_name or '/crm/' in request.path %}show{% endif %} ps-3 mt-1" id="crmCollapseMenu">
+                    <a href="{% url 'crm_overview' %}" class="sidebar-link py-1 {% if request.resolver_match.url_name == 'crm_overview' %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-chart-pie fa-xs"></i>
+                        <span>CRM Overview</span>
+                    </a>
+                    <a href="{% url 'crm_customer_list' %}" class="sidebar-link py-1 {% if 'customer' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-user-group fa-xs"></i>
+                        <span>Customers</span>
+                    </a>
+                    <a href="{% url 'crm_lead_list' %}" class="sidebar-link py-1 {% if request.resolver_match.url_name == 'crm_lead_list' or request.resolver_match.url_name == 'crm_lead_detail' or request.resolver_match.url_name == 'crm_lead_create' or request.resolver_match.url_name == 'crm_lead_edit' %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-funnel-dollar fa-xs"></i>
+                        <span>Leads</span>
+                    </a>
+                    <a href="{% url 'crm_lead_kanban' %}" class="sidebar-link py-1 {% if request.resolver_match.url_name == 'crm_lead_kanban' or request.resolver_match.url_name == 'crm_pipeline_stages' %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-table-columns fa-xs"></i>
+                        <span>Sales Pipeline</span>
+                    </a>
+                    <a href="{% url 'crm_sale_list' %}" class="sidebar-link py-1 {% if 'sale' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-cart-shopping fa-xs"></i>
+                        <span>Sales</span>
+                    </a>
+                    <a href="{% url 'crm_quotation_list' %}" class="sidebar-link py-1 {% if 'quotation' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-file-lines fa-xs"></i>
+                        <span>Quotations</span>
+                    </a>
+                    <a href="{% url 'crm_invoice_list' %}" class="sidebar-link py-1 {% if 'invoice' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-file-invoice-dollar fa-xs"></i>
+                        <span>Invoices</span>
+                    </a>
+                    <a href="{% url 'crm_followup_list' %}" class="sidebar-link py-1 {% if 'followup' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-clock-rotate-left fa-xs"></i>
+                        <span>Follow-ups</span>
+                    </a>
+                    <a href="{% url 'crm_product_list' %}" class="sidebar-link py-1 {% if 'product' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-boxes-stacked fa-xs"></i>
+                        <span>Products & Services</span>
+                    </a>
+                    <a href="{% url 'crm_employee_list' %}" class="sidebar-link py-1 {% if 'employee' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-id-badge fa-xs"></i>
+                        <span>Employees</span>
+                    </a>
+                    <a href="{% url 'crm_target_list' %}" class="sidebar-link py-1 {% if 'target' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-bullseye fa-xs"></i>
+                        <span>Sales Targets</span>
+                    </a>
+                    <a href="{% url 'crm_commission_list' %}" class="sidebar-link py-1 {% if 'commission' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-hand-holding-dollar fa-xs"></i>
+                        <span>Commission</span>
+                    </a>
+                    <a href="{% url 'crm_reports' %}" class="sidebar-link py-1 {% if 'report' in request.resolver_match.url_name %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-chart-line fa-xs"></i>
+                        <span>Reports & Analytics</span>
+                    </a>
+                    <a href="{% url 'crm_settings' %}" class="sidebar-link py-1 {% if request.resolver_match.url_name == 'crm_settings' %}active{% endif %}" style="font-size: 0.8rem;">
+                        <i class="fa-solid fa-sliders fa-xs"></i>
+                        <span>CRM Settings</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="nav-section-title mt-2">Intelligence & Studio</div>
+
+            <!-- 5. AI Assistant -->
+            <a href="{% url 'business_ai_assistant' %}" class="sidebar-link {% if request.resolver_match.url_name == 'business_ai_assistant' %}active{% endif %}">
+                <i class="fa-solid fa-robot"></i>
+                <span>AI Assistant</span>
+            </a>
+
+            <!-- 6. Knowledge Base -->
+            <a href="{% url 'business_knowledge_base' %}" class="sidebar-link {% if request.resolver_match.url_name == 'business_knowledge_base' %}active{% endif %}">
+                <i class="fa-solid fa-brain"></i>
+                <span>Knowledge Base</span>
+            </a>
+
+            <!-- 7. Automation -->
+            <a href="{% url 'business_automation' %}" class="sidebar-link {% if request.resolver_match.url_name == 'business_automation' %}active{% endif %}">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Automation</span>
+            </a>
+
+            <!-- 8. Campaigns -->
+            <a href="{% url 'business_campaigns' %}" class="sidebar-link {% if 'campaign' in request.resolver_match.url_name or '/campaigns/' in request.path %}active{% endif %}">
+                <i class="fa-solid fa-bullhorn"></i>
+                <span>Campaigns</span>
+            </a>
+
+            <!-- 9. Content Studio -->
+            <a href="{% url 'business_content_studio' %}" class="sidebar-link {% if '/content-studio/' in request.path and '/calendar/' not in request.path %}active{% endif %}">
+                <i class="fa-solid fa-pen-nib"></i>
+                <span>Content Studio</span>
+            </a>
+
+            <!-- 10. Social Media Scheduler -->
+            <a href="{% url 'content_studio_calendar' %}" class="sidebar-link {% if '/content-studio/calendar/' in request.path or request.resolver_match.url_name == 'business_scheduler' %}active{% endif %}">
+                <i class="fa-solid fa-calendar-days"></i>
+                <span>Scheduler</span>
+            </a>
+
+            <div class="nav-section-title mt-2">Management & Growth</div>
+
+            <!-- 11. Analytics & Reports -->
+            <a href="{% url 'business_analytics' %}" class="sidebar-link {% if '/business/analytics/' in request.path %}active{% endif %}">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Analytics &amp; Reports</span>
+            </a>
+
+            <!-- 12. Team Management -->
+            <a href="{% url 'team_list' %}" class="sidebar-link {% if 'team' in request.resolver_match.url_name and request.resolver_match.url_name != 'team_dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-user-group"></i>
+                <span>Team Management</span>
+            </a>
+
+            <!-- 13. Integrations -->
+            <a href="{% url 'business_integrations' %}" class="sidebar-link {% if request.resolver_match.url_name == 'business_integrations' %}active{% endif %}">
+                <i class="fa-solid fa-plug"></i>
+                <span>Integrations</span>
+            </a>
+
+            <!-- 14. Notifications -->
+            <a href="{% url 'notification_list' %}" class="sidebar-link {% if 'notification' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-bell"></i>
+                <span>Notifications</span>
+                {% if unread_notifications_count > 0 %}
+                    <span class="badge bg-danger badge-nav">{{ unread_notifications_count }}</span>
+                {% endif %}
+            </a>
+
+            <!-- 15. Subscription & Billing -->
+            <a href="{% url 'subscription_overview' %}" class="sidebar-link {% if 'subscription' in request.resolver_match.url_name %}active{% endif %}">
+                <i class="fa-solid fa-credit-card"></i>
+                <span>Subscription</span>
+            </a>
+
+            <!-- 16. Business Settings -->
+            <a href="{% url 'business_settings' %}" class="sidebar-link {% if request.resolver_match.url_name == 'business_settings' or request.resolver_match.url_name == 'business_profile' %}active{% endif %}">
+                <i class="fa-solid fa-gear"></i>
+                <span>Business Settings</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <!-- Sidebar Bottom Footer -->
+        <div class="sidebar-bottom">
+            {% if '/superadmin/' not in request.path and request.user.role != 'SUPER_ADMIN' and not request.user.is_superuser %}
+            <!-- 17. Help & Support -->
+            <a href="{% url 'business_help' %}" class="sidebar-link py-1 mb-2 {% if request.resolver_match.url_name == 'business_help' %}active{% endif %}">
+                <i class="fa-solid fa-circle-question"></i>
+                <span>Help & Support</span>
+            </a>
+            {% endif %}
+
+            <!-- User Profile Link -->
+            <a href="{% url 'user_profile' %}" class="sidebar-link py-1 mb-2 {% if request.resolver_match.url_name == 'user_profile' %}active{% endif %}">
+                <i class="fa-solid fa-user-pen"></i>
+                <span>My Profile</span>
+            </a>
+
+            <!-- User Mini Card & Highly Visible Logout -->
+            <div class="d-flex align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-25 gap-2">
+                <div class="d-flex align-items-center gap-2 overflow-hidden flex-grow-1">
+                    {% if request.user.profile_image %}
+                        <img src="{{ request.user.profile_image.url }}" alt="{{ request.user.get_full_name }}" class="rounded-circle" style="width: 32px; height: 32px; object-fit: cover;">
+                    {% else %}
+                        <div class="rounded-circle {% if request.user.role == 'SUPER_ADMIN' or request.user.is_superuser %}bg-danger{% else %}bg-primary{% endif %} text-white d-flex align-items-center justify-content-center fw-bold shadow-sm flex-shrink-0" style="width: 32px; height: 32px; font-size: 0.8rem;">
+                            {{ request.user.first_name|first|default:request.user.email|first|upper }}
+                        </div>
+                    {% endif %}
+                    <div class="overflow-hidden">
+                        <div class="text-white small fw-bold text-truncate" title="{{ request.user.email }}">{{ request.user.get_full_name|default:request.user.email }}</div>
+                        {% if request.user.role == 'SUPER_ADMIN' or request.user.is_superuser %}
+                            <span class="super-admin-badge-label"><i class="fa-solid fa-shield-halved"></i> Super Admin</span>
+                        {% else %}
+                            <span class="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25 fw-medium px-1.5 py-0.5" style="font-size: 0.65rem;">
+                                {{ request.user.get_role_display|default:"Business Admin" }}
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Highly Visible Logout Button -->
+                <form action="{% url 'logout' %}" method="post" class="m-0 flex-shrink-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm sidebar-logout-btn d-flex align-items-center gap-1 shadow-sm text-decoration-none" title="Log Out of SocialReach AI">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        <span>Logout</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <div class="main-viewport flex-grow-1">
+        <!-- Top Navigation Bar -->
+        <header class="topbar-wrapper">
+            <div class="d-flex align-items-center gap-3">
+                <button id="sidebarToggle" class="btn btn-sm btn-outline-secondary d-lg-none" type="button">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if '/superadmin/' in request.path %}
+                        <span class="badge bg-danger text-white px-2 py-1 text-uppercase fw-bold shadow-sm" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+                            <i class="fa-solid fa-shield-halved me-1"></i>SUPER ADMIN
+                        </span>
+                        {% endif %}
+                        <h5 class="mb-0 fw-bold {% if '/superadmin/' in request.path %}text-danger{% else %}text-dark{% endif %}" {% if '/superadmin/' in request.path %}style="color: #dc2626 !important; font-size: 1.2rem;"{% endif %}>
+                            {% block page_title %}Dashboard{% endblock %}
+                        </h5>
+                    </div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0" style="font-size: 0.75rem;">
+                            {% if '/superadmin/' in request.path %}
+                            <li class="breadcrumb-item"><a href="{% url 'superadmin_dashboard' %}" class="text-danger fw-semibold text-decoration-none">Super Admin Portal</a></li>
+                            {% else %}
+                            <li class="breadcrumb-item"><a href="{% url 'business_dashboard' %}" class="text-muted text-decoration-none">Workspace</a></li>
+                            {% endif %}
+                            <li class="breadcrumb-item active {% if '/superadmin/' in request.path %}text-dark{% else %}text-primary{% endif %} fw-medium" aria-current="page">{% block breadcrumb_item %}Overview{% endblock %}</li>
+                        </ol>
+                    </nav>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-3">
+                <!-- Search Field -->
+                <div class="topbar-search d-none d-md-block">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    {% if '/superadmin/' in request.path %}
+                    <form action="{% url 'superadmin_businesses' %}" method="get">
+                        <input type="text" name="q" class="form-control form-control-sm" placeholder="Search organizations or owners...">
+                    </form>
+                    {% else %}
+                    <form action="{% url 'contact_list' %}" method="get">
+                        <input type="text" name="q" class="form-control form-control-sm" placeholder="Search contacts, tags, or leads...">
+                    </form>
+                    {% endif %}
+                </div>
+
+                {% if '/superadmin/' in request.path %}
+                <!-- Super Admin Quick Workspace Switcher (if super admin has a business) -->
+                {% if request.user.businesses.exists or request.user.owned_businesses.exists %}
+                <a href="{% url 'business_dashboard' %}" class="btn btn-sm btn-outline-primary d-flex align-items-center gap-1.5 fw-medium">
+                    <i class="fa-solid fa-briefcase"></i>
+                    <span class="d-none d-sm-inline">Business Panel</span>
+                </a>
+                {% endif %}
+                {% else %}
+                <!-- Business Selector Dropdown -->
+                {% if user_businesses and user_businesses|length > 1 %}
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-light border dropdown-toggle d-flex align-items-center gap-2 fw-medium" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="fa-solid fa-building text-primary"></i>
+                        <span class="d-none d-sm-inline">{{ request.current_business.name|default:"Switch Business" }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li class="dropdown-header text-uppercase" style="font-size: 0.7rem;">Your Workspaces</li>
+                        {% for biz in user_businesses %}
+                        <li>
+                            <form action="{% url 'business_set' biz.id %}" method="post" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if request.current_business.id == biz.id %}active fw-bold{% endif %}">
+                                    <span>{{ biz.name }}</span>
+                                    {% if request.current_business.id == biz.id %}
+                                    <i class="fa-solid fa-check ms-2 text-primary"></i>
+                                    {% endif %}
+                                </button>
+                            </form>
+                        </li>
+                        {% endfor %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item small text-muted" href="{% url 'business_select' %}"><i class="fa-solid fa-list-check me-2"></i>Workspace Selector</a></li>
+                    </ul>
+                </div>
+                {% endif %}
+                {% endif %}
+
+                <!-- Notification Bell Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-sm btn-light border position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Notifications">
+                        <i class="fa-regular fa-bell"></i>
+                        {% if unread_notifications_count > 0 %}
+                        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
+                            {{ unread_notifications_count }}
+                        </span>
+                        {% endif %}
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width: 320px;">
+                        <li class="dropdown-header d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">Notifications</span>
+                            {% if unread_notifications_count > 0 %}
+                            <form action="{% url 'notification_mark_all_read' %}" method="post" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-link p-0 text-primary small text-decoration-none" style="font-size: 0.75rem;">Mark all read</button>
+                            </form>
+                            {% endif %}
+                        </li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        {% if recent_notifications %}
+                            {% for notif in recent_notifications %}
+                            <li>
+                                <a class="dropdown-item py-2 px-3 {% if not notif.is_read %}bg-light fw-medium{% endif %}" href="{{ notif.link|default:'/business/notifications/' }}">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <i class="fa-solid fa-circle text-primary mt-1" style="font-size: 6px;"></i>
+                                        <div class="overflow-hidden">
+                                            <div class="text-truncate small">{{ notif.title }}</div>
+                                            <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ notif.message }}</div>
+                                            <div class="text-muted" style="font-size: 0.65rem;">{{ notif.created_at|timesince }} ago</div>
+                                        </div>
+                                    </div>
+                                </a>
+                            </li>
+                            {% endfor %}
+                        {% else %}
+                            <li class="p-3 text-center text-muted small">No new notifications.</li>
+                        {% endif %}
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li><a class="dropdown-item text-center small text-primary fw-semibold py-2" href="{% url 'notification_list' %}">View All Notifications</a></li>
+                    </ul>
+                </div>
+
+                <!-- Help Icon -->
+                <a href="{% url 'business_help' %}" class="btn btn-sm btn-light border text-muted" title="Help & Documentation">
+                    <i class="fa-regular fa-circle-question"></i>
+                </a>
+
+                <!-- User Profile Dropdown -->
+                <div class="dropdown">
+                    <button class="btn btn-sm p-0 border-0" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        {% if request.user.profile_image %}
+                            <img src="{{ request.user.profile_image.url }}" alt="{{ request.user.get_full_name }}" class="rounded-circle border" style="width: 36px; height: 36px; object-fit: cover;">
+                        {% else %}
+                            <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold shadow-sm" style="width: 36px; height: 36px; font-size: 0.85rem;">
+                                {{ request.user.first_name|first|default:request.user.email|first|upper }}
+                            </div>
+                        {% endif %}
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li class="px-3 py-2 border-bottom">
+                            <div class="fw-semibold text-dark small">{{ request.user.get_full_name|default:request.user.email }}</div>
+                            <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ request.user.email }}</div>
+                            <span class="badge bg-primary bg-opacity-10 text-primary mt-1" style="font-size: 0.7rem;">{{ request.user.get_role_display }}</span>
+                        </li>
+                        <li><a class="dropdown-item py-2" href="{% url 'user_profile' %}"><i class="fa-regular fa-user me-2 text-muted"></i>Profile Settings</a></li>
+                        <li><a class="dropdown-item py-2" href="{% url 'business_settings' %}"><i class="fa-solid fa-sliders me-2 text-muted"></i>Workspace Settings</a></li>
+                        <li><a class="dropdown-item py-2" href="{% url 'subscription_overview' %}"><i class="fa-solid fa-credit-card me-2 text-muted"></i>Subscription & Plan</a></li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <form action="{% url 'logout' %}" method="post" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="dropdown-item text-danger py-2">
+                                    <i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Sign Out
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content Scroll Area -->
+        <main class="main-content-scroll">
+            {% block dashboard_content %}{% endblock %}
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Chart.js CDN for Modern Visual Analytics -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% block dashboard_js %}{% endblock %}
+{% endblock %}
+

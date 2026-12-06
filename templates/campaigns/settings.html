@@ -1,0 +1,293 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Campaign Settings — SocialReach AI{% endblock %}
+{% block page_title %}Campaign Settings{% endblock %}
+{% block breadcrumb_item %}
+  <a href="{% url 'campaign_dashboard' %}" class="text-decoration-none">Campaigns</a>
+  &rsaquo; Settings
+{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'campaign_dashboard' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span>Back to Campaigns</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm mb-3" role="alert">
+        <i class="fa-solid {% if message.tags == 'success' %}fa-circle-check{% elif message.tags == 'error' or message.tags == 'danger' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %} me-2"></i>
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Current Usage Banner -->
+<div class="card border-0 shadow-sm rounded-3 bg-white mb-4 overflow-hidden">
+    <div class="card-body p-4">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-3">
+            <div>
+                <h6 class="fw-bold text-dark mb-1">
+                    <i class="fa-solid fa-gauge-high text-primary me-2"></i>Monthly Broadcast Usage
+                </h6>
+                <p class="text-muted small mb-0">
+                    Resets on <strong>{{ settings_obj.quota_reset_date|date:"M d, Y"|default:"next billing cycle" }}</strong>
+                </p>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-6 px-3 py-2">
+                    {% if settings_obj %}
+                        {{ settings_obj.messages_sent_this_month|default:'0' }} / {{ settings_obj.monthly_message_quota|default:'5000' }}
+                    {% else %}
+                        0 / 5,000
+                    {% endif %}
+                    messages used
+                </span>
+            </div>
+        </div>
+        {% if settings_obj %}
+        {% widthratio settings_obj.messages_sent_this_month settings_obj.monthly_message_quota 100 as quota_pct %}
+        {% else %}
+        {% with quota_pct=0 %}
+        {% endwith %}
+        {% endif %}
+        <div class="progress mb-2" style="height: 12px;" role="progressbar">
+            {% if settings_obj %}
+            {% widthratio settings_obj.messages_sent_this_month settings_obj.monthly_message_quota 100 as quota_pct %}
+            <div class="progress-bar {% if quota_pct|add:'0' > 85 %}bg-danger{% elif quota_pct|add:'0' > 65 %}bg-warning{% else %}bg-primary{% endif %} progress-bar-striped"
+                 style="width: {{ quota_pct }}%;"></div>
+            {% endif %}
+        </div>
+        <div class="d-flex justify-content-between small text-muted">
+            {% if settings_obj %}
+            <span>{% if quota_pct %}{{ quota_pct }}{% else %}0{% endif %}% consumed this month</span>
+            <span><strong>{{ settings_obj.remaining_quota|default:'0' }}</strong> messages remaining</span>
+            {% else %}
+            <span>0% consumed</span>
+            <span>No settings configured yet</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Settings Form -->
+<form method="post" action="">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-4" role="alert">
+        <i class="fa-solid fa-triangle-exclamation me-2"></i>
+        <strong>Please correct the following errors:</strong>
+        <ul class="mb-0 mt-1">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endif %}
+
+    <!-- Section 1: Sending Limits -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+        <div class="card-header bg-white border-0 pt-3 px-4 pb-2">
+            <h6 class="fw-bold text-dark mb-0">
+                <i class="fa-solid fa-gauge text-warning me-2"></i>Sending Limits
+            </h6>
+            <p class="text-muted small mb-0 mt-1">Control the volume of outbound campaign messages to prevent provider throttling and over-sending.</p>
+        </div>
+        <div class="card-body px-4 pb-4">
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_monthly_message_quota">
+                        Monthly Message Quota
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="fa-solid fa-calendar-days text-muted"></i></span>
+                        <input type="number" id="id_monthly_message_quota" name="monthly_message_quota" min="0" max="10000000"
+                               value="{{ form.monthly_message_quota.value|default:settings_obj.monthly_message_quota|default:'5000' }}"
+                               class="form-control {% if form.monthly_message_quota.errors %}is-invalid{% endif %}">
+                        <span class="input-group-text bg-light text-muted">msgs/month</span>
+                        {% for error in form.monthly_message_quota.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-text">Maximum outbound campaign messages permitted per billing month.</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_max_audience_size">
+                        Max Audience Size per Campaign
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="fa-solid fa-users text-muted"></i></span>
+                        <input type="number" id="id_max_audience_size" name="max_audience_size" min="1" max="1000000"
+                               value="{{ form.max_audience_size.value|default:settings_obj.max_audience_size|default:'1000' }}"
+                               class="form-control {% if form.max_audience_size.errors %}is-invalid{% endif %}">
+                        <span class="input-group-text bg-light text-muted">contacts</span>
+                        {% for error in form.max_audience_size.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-text">Maximum recipients allowed in a single campaign broadcast.</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_rate_limit_per_minute">
+                        Rate Limit (per Minute)
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="fa-solid fa-tachometer-alt text-muted"></i></span>
+                        <input type="number" id="id_rate_limit_per_minute" name="rate_limit_per_minute" min="1" max="10000"
+                               value="{{ form.rate_limit_per_minute.value|default:settings_obj.rate_limit_per_minute|default:'60' }}"
+                               class="form-control {% if form.rate_limit_per_minute.errors %}is-invalid{% endif %}">
+                        <span class="input-group-text bg-light text-muted">msgs/min</span>
+                        {% for error in form.rate_limit_per_minute.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-text">Maximum messages dispatched per minute across all channels.</div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_max_active_campaigns">
+                        Max Active Campaigns
+                    </label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="fa-solid fa-bullhorn text-muted"></i></span>
+                        <input type="number" id="id_max_active_campaigns" name="max_active_campaigns" min="1" max="1000"
+                               value="{{ form.max_active_campaigns.value|default:settings_obj.max_active_campaigns|default:'10' }}"
+                               class="form-control {% if form.max_active_campaigns.errors %}is-invalid{% endif %}">
+                        {% for error in form.max_active_campaigns.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-text">Maximum number of concurrently active campaigns.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Approval Workflow -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+        <div class="card-header bg-white border-0 pt-3 px-4 pb-2">
+            <h6 class="fw-bold text-dark mb-0">
+                <i class="fa-solid fa-clipboard-check text-info me-2"></i>Approval Workflow
+            </h6>
+            <p class="text-muted small mb-0 mt-1">Require a Business Admin to review and approve campaigns before they are sent.</p>
+        </div>
+        <div class="card-body px-4 pb-4">
+            <div class="row g-3 align-items-start">
+                <div class="col-md-6">
+                    <div class="form-check form-switch d-flex align-items-center gap-3 p-0">
+                        <input class="form-check-input ms-0" type="checkbox" role="switch"
+                               id="id_require_approval" name="require_approval"
+                               style="width: 2.5em; height: 1.3em;"
+                               {% if form.require_approval.value or settings_obj.require_approval %}checked{% endif %}>
+                        <label class="form-check-label" for="id_require_approval">
+                            <span class="fw-semibold">Require approval before sending</span>
+                            <div class="text-muted small">When enabled, campaigns created by non-admins must be explicitly approved by a Business Admin.</div>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 3: Opt-Out Keywords -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+        <div class="card-header bg-white border-0 pt-3 px-4 pb-2">
+            <h6 class="fw-bold text-dark mb-0">
+                <i class="fa-solid fa-hand text-danger me-2"></i>Opt-Out Keywords
+            </h6>
+            <p class="text-muted small mb-0 mt-1">
+                When a recipient replies with any of these keywords, they are automatically added to the suppression list and will not receive future campaign messages.
+            </p>
+        </div>
+        <div class="card-body px-4 pb-4">
+            <div class="mb-3">
+                <label class="form-label fw-semibold small" for="id_opt_out_keywords">Keywords (comma-separated)</label>
+                <textarea id="id_opt_out_keywords" name="opt_out_keywords" rows="3"
+                          class="form-control font-monospace {% if form.opt_out_keywords.errors %}is-invalid{% endif %}"
+                          placeholder="STOP, UNSUBSCRIBE, OPT OUT, CANCEL, QUIT, OFF">{% if settings_obj.opt_out_keywords %}{{ settings_obj.opt_out_keywords|join:', ' }}{% elif form.opt_out_keywords.value %}{{ form.opt_out_keywords.value }}{% endif %}</textarea>
+                {% for error in form.opt_out_keywords.errors %}
+                <div class="invalid-feedback">{{ error }}</div>
+                {% endfor %}
+                <div class="form-text">
+                    <i class="fa-solid fa-circle-info text-info me-1"></i>
+                    Matching is case-insensitive. Default keywords: <code>STOP, UNSUBSCRIBE, OPT OUT, OPTOUT, CANCEL, QUIT, OFF</code>
+                </div>
+            </div>
+            <div class="alert alert-warning alert-sm py-2 px-3 mb-0 d-flex align-items-start gap-2">
+                <i class="fa-solid fa-triangle-exclamation mt-1 flex-shrink-0"></i>
+                <div class="small">
+                    Clearing all opt-out keywords will disable automatic opt-out processing. Ensure compliance with applicable messaging regulations (GDPR, TCPA, WhatsApp Commerce Policy).
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 4: WhatsApp Sending Window -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+        <div class="card-header bg-white border-0 pt-3 px-4 pb-2">
+            <h6 class="fw-bold text-dark mb-0">
+                <i class="fa-brands fa-whatsapp text-success me-2"></i>WhatsApp Sending Window
+            </h6>
+            <p class="text-muted small mb-0 mt-1">Default hours during which WhatsApp campaign messages may be dispatched. Outside these hours, sending is deferred.</p>
+        </div>
+        <div class="card-body px-4 pb-4">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_send_window_from">From Hour</label>
+                    <select id="id_send_window_from" name="send_window_from" class="form-select">
+                        {% for hour in send_hours %}
+                        <option value="{{ hour.value }}"
+                                {% if form.send_window_from.value == hour.value or settings_obj.send_window_from == hour.value %}selected{% endif %}>
+                            {{ hour.label }}
+                        </option>
+                        {% empty %}
+                        <option value="8" {% if not settings_obj or settings_obj.send_window_from == 8 %}selected{% endif %}>08:00 (8 AM)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-1 text-center pt-4">
+                    <i class="fa-solid fa-arrow-right text-muted"></i>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small" for="id_send_window_to">To Hour</label>
+                    <select id="id_send_window_to" name="send_window_to" class="form-select">
+                        {% for hour in send_hours %}
+                        <option value="{{ hour.value }}"
+                                {% if form.send_window_to.value == hour.value or settings_obj.send_window_to == hour.value %}selected{% endif %}>
+                            {{ hour.label }}
+                        </option>
+                        {% empty %}
+                        <option value="20" {% if not settings_obj or settings_obj.send_window_to == 20 %}selected{% endif %}>20:00 (8 PM)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3 pt-4">
+                    <div class="p-2 bg-light rounded-2 text-center small text-muted">
+                        <i class="fa-solid fa-clock me-1"></i>
+                        Messages outside this window will be deferred to the next available slot.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Save Button -->
+    <div class="d-flex justify-content-between align-items-center">
+        <a href="{% url 'campaign_dashboard' %}" class="btn btn-outline-secondary">
+            <i class="fa-solid fa-xmark me-1"></i>Cancel
+        </a>
+        <button type="submit" class="btn btn-primary px-4">
+            <i class="fa-solid fa-floppy-disk me-2"></i>Save Settings
+        </button>
+    </div>
+
+</form>
+{% endblock %}

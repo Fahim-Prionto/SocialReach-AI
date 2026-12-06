@@ -1,0 +1,161 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Knowledge Base Testing Simulator — SocialReach AI{% endblock %}
+{% block page_title %}Knowledge Base: Testing Simulator{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Knowledge Testing & RAG Simulator</h4>
+            <p class="text-muted mb-0">Test customer queries against your vector store. Inspect similarity scores, retrieved chunks, and prompt injection safety.</p>
+        </div>
+        <a href="{% url 'business_knowledge_base' %}" class="btn btn-light border btn-sm">
+            <i class="fa-solid fa-arrow-left me-1"></i>Back to KB
+        </a>
+    </div>
+
+    <!-- Query Input Box -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+        <form method="get" class="row g-3">
+            <div class="col-md-7">
+                <label class="form-label fw-semibold">Customer Test Query</label>
+                {{ form.query }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Top K</label>
+                {{ form.top_k }}
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Min Similarity</label>
+                {{ form.similarity_threshold }}
+            </div>
+            <div class="col-md-1 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fa-solid fa-play"></i>
+                </button>
+            </div>
+            <div class="col-12 mt-2">
+                <label class="form-label fw-semibold small text-muted">Optional: Simulated AI Answer to Evaluate Grounding</label>
+                <input type="text" name="simulated_answer" value="{{ simulated_answer }}" class="form-control form-control-sm" placeholder="e.g. Our return policy allows 7-day returns for unused items with receipt.">
+            </div>
+        </form>
+    </div>
+
+    <!-- Grounding Evaluation Results (if tested) -->
+    {% if grounding_result %}
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h6 class="fw-bold mb-0 text-dark">
+                <i class="fa-solid fa-scale-balanced text-primary me-2"></i>Answer Grounding Evaluation
+            </h6>
+            <div class="d-flex align-items-center gap-2">
+                {% if grounding_result.status == 'GROUNDED' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                        <i class="fa-solid fa-circle-check me-1"></i>Fully Grounded ({{ grounding_result.confidence_score|floatformat:2 }})
+                    </span>
+                {% elif grounding_result.status == 'PARTIALLY_GROUNDED' %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2">
+                        <i class="fa-solid fa-triangle-exclamation me-1"></i>Partially Grounded ({{ grounding_result.confidence_score|floatformat:2 }})
+                    </span>
+                {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
+                        <i class="fa-solid fa-circle-xmark me-1"></i>Unsupported / Risk of Hallucination
+                    </span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="row g-3 small">
+            <div class="col-md-4">
+                <strong>Safe to Suggest:</strong>
+                {% if grounding_result.is_safe_to_suggest %}<span class="text-success ms-1 fw-bold">Yes</span>{% else %}<span class="text-danger ms-1 fw-bold">No</span>{% endif %}
+            </div>
+            <div class="col-md-4">
+                <strong>Safe to Auto-Dispatch:</strong>
+                {% if grounding_result.is_safe_to_autosend %}<span class="text-success ms-1 fw-bold">Yes</span>{% else %}<span class="text-danger ms-1 fw-bold">No (Manual Review Required)</span>{% endif %}
+            </div>
+            <div class="col-md-4">
+                <strong>Human Handover Recommended:</strong>
+                {% if grounding_result.requires_human_handover %}<span class="text-warning ms-1 fw-bold">Recommended</span>{% else %}<span class="text-muted ms-1">Not Needed</span>{% endif %}
+            </div>
+        </div>
+        {% if grounding_result.reasons %}
+            <div class="mt-2 text-muted small">
+                <strong>Evaluation Notes:</strong> {{ grounding_result.reasons|join:", " }}
+            </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Results Area -->
+    {% if query %}
+        {% if results and results.citations %}
+            <div class="row g-4 mb-4">
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm rounded-3 bg-white h-100 p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold mb-0 text-dark">
+                                <i class="fa-solid fa-layer-group text-primary me-2"></i>Retrieved Knowledge Chunks ({{ results.citations|length }})
+                            </h6>
+                            <span class="badge bg-success-subtle text-success">
+                                Top Score: {{ results.top_score|floatformat:2 }}
+                            </span>
+                        </div>
+
+                        <div class="vstack gap-3">
+                            {% for cit in results.citations %}
+                            <div class="p-3 rounded-3 border bg-light bg-opacity-50">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark small">
+                                        <i class="fa-solid fa-bookmark text-primary me-1"></i>{{ cit.source_title }}
+                                    </span>
+                                    <span class="badge bg-primary-subtle text-primary small">
+                                        Score: {{ cit.score }}
+                                    </span>
+                                </div>
+                                {% if cit.heading %}
+                                    <div class="small text-muted mb-1"><strong>Section:</strong> {{ cit.heading }}</div>
+                                {% endif %}
+                                <div class="small text-secondary font-monospace" style="white-space: pre-wrap; font-size: 0.8rem;">
+                                    {% for c in results.chunks %}
+                                        {% if c.chunk_index == cit.chunk_index and c.source_id == cit.source_id %}
+                                            {{ c.content }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="card border-0 shadow-sm rounded-3 bg-white h-100 p-4">
+                        <h6 class="fw-bold mb-3 text-dark">
+                            <i class="fa-solid fa-shield-halved text-success me-2"></i>Injected RAG Context Block
+                        </h6>
+                        <p class="small text-muted">This block is securely delivered into the AI prompt wrapped in anti-injection delimiters.</p>
+                        <pre class="p-3 bg-dark text-white rounded-3 small font-monospace" style="max-height: 400px; overflow-y: auto; white-space: pre-wrap;">{{ results.context }}</pre>
+                        <div class="d-flex justify-content-between align-items-center text-muted small mt-2">
+                            <span>Latency: {{ results.latency_ms }} ms</span>
+                            <span>Tenant-isolated execution</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-5 text-center text-muted">
+                <i class="fa-solid fa-triangle-exclamation fs-2 mb-2 text-warning"></i>
+                <h5>No Knowledge Chunks Met Similarity Threshold</h5>
+                <p class="small mb-0">The similarity score was below the threshold ({{ form.similarity_threshold.value }}). The AI will politely state it does not have this specific business information.</p>
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="card border-0 shadow-sm rounded-3 bg-white p-5 text-center text-muted">
+            <i class="fa-solid fa-magnifying-glass fs-2 mb-2 d-block text-secondary opacity-50"></i>
+            <h5>Enter a Query to Simulate RAG</h5>
+            <p class="small mb-0">Type questions like "What are your delivery fees?", "Can I return an opened item?", or "Do you offer web development services?".</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

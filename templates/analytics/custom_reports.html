@@ -1,0 +1,109 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Custom Reports — {{ business.name }}{% endblock %}
+{% block page_title %}Custom Report Builder{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "analytics/_subnav.html" with active_tab="reports" %}
+
+    <div class="row g-4">
+        {% if can_manage_reports %}
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm p-3">
+                <h6 class="fw-bold mb-3">Create Reusable Report (Allowlisted Query Builder)</h6>
+                <form method="post" action="{% url 'analytics_custom_report_create' %}">
+                    {% csrf_token %}
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Report Name</label>
+                        <input type="text" name="name" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Description</label>
+                        <textarea name="description" class="form-control form-control-sm" rows="2"></textarea>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Data Source</label>
+                        <select name="data_source" id="srcSelect" class="form-select form-select-sm" onchange="updateMetricsOptions()">
+                            {% for key, spec in sources.items %}
+                            <option value="{{ key }}">{{ spec.label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Metrics (comma-separated allowlisted keys or multi-select)</label>
+                        <select name="metrics" id="metricsSelect" class="form-select form-select-sm" multiple size="5"></select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Date Preset</label>
+                            <select name="date_preset" class="form-select form-select-sm">
+                                {% for k, lbl in presets %}
+                                {% if k != 'custom' %}<option value="{{ k }}">{{ lbl }}</option>{% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Visibility</label>
+                            <select name="visibility" class="form-select form-select-sm">
+                                <option value="TEAM">Shared with Team</option>
+                                <option value="PRIVATE">Private</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary">Save &amp; Run Report</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm p-3">
+                <h6 class="fw-bold mb-3">Saved Reports</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Name</th><th>Source</th><th>Visibility</th><th>Last Run</th><th></th></tr></thead>
+                        <tbody>
+                            {% for r in reports %}
+                            <tr>
+                                <td><strong>{{ r.name }}</strong><div class="small text-muted">{{ r.description|truncatechars:60 }}</div></td>
+                                <td>{{ r.get_data_source_display }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ r.visibility }}</span></td>
+                                <td class="small text-muted">{{ r.last_generated_at|default:"Never" }}</td>
+                                <td class="text-end">
+                                    <a href="{% url 'analytics_custom_report_run' r.id %}" class="btn btn-xs btn-outline-primary">Run</a>
+                                    {% if can_manage_reports %}
+                                    <form method="post" action="{% url 'analytics_custom_report_delete' r.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-xs btn-outline-danger">Delete</button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5" class="text-muted text-center py-3">No saved reports yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+const SOURCES_SPEC = {{ sources_json|safe }};
+function updateMetricsOptions() {
+    const src = document.getElementById('srcSelect').value;
+    const sel = document.getElementById('metricsSelect');
+    sel.innerHTML = '';
+    const metrics = (SOURCES_SPEC[src] && SOURCES_SPEC[src].metrics) || [];
+    metrics.forEach((m, idx) => {
+        const opt = document.createElement('option');
+        opt.value = m;
+        opt.textContent = m;
+        if (idx < 3) opt.selected = true;
+        sel.appendChild(opt);
+    });
+}
+if (document.getElementById('srcSelect')) updateMetricsOptions();
+</script>
+{% endblock %}

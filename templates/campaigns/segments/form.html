@@ -1,0 +1,395 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}{% if segment %}Edit Segment — {{ segment.name }}{% else %}Create Segment{% endif %} — SocialReach AI{% endblock %}
+{% block page_title %}{% if segment %}Edit Segment{% else %}Create Segment{% endif %}{% endblock %}
+{% block breadcrumb_item %}
+  <a href="{% url 'campaign_segment_list' %}" class="text-decoration-none">Segments</a>
+  &rsaquo; {% if segment %}Edit{% else %}Create{% endif %}
+{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'campaign_segment_list' %}" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span>Back to Segments</span>
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-xl-9 col-lg-11">
+
+        {% if messages %}
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm mb-3" role="alert">
+                <i class="fa-solid fa-circle-info me-2"></i>{{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert">
+            <i class="fa-solid fa-triangle-exclamation me-2"></i>
+            <strong>Please fix the errors below:</strong>
+            <ul class="mb-0 mt-1">
+                {% for error in form.non_field_errors %}
+                <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endif %}
+
+        <form method="post" action="">
+            {% csrf_token %}
+
+            <!-- Basic Info Card -->
+            <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+                <div class="card-header bg-white border-0 pt-3 px-4 pb-2">
+                    <h6 class="fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-users-viewfinder text-primary me-2"></i>Segment Details
+                    </h6>
+                </div>
+                <div class="card-body px-4 pb-4">
+                    <div class="row g-3">
+
+                        <!-- Name -->
+                        <div class="col-md-7">
+                            <label class="form-label fw-semibold small" for="id_name">Segment Name <span class="text-danger">*</span></label>
+                            <input type="text"
+                                   id="id_name"
+                                   name="name"
+                                   value="{{ form.name.value|default:'' }}"
+                                   class="form-control {% if form.name.errors %}is-invalid{% endif %}"
+                                   placeholder="e.g. VIP WhatsApp Customers">
+                            {% for error in form.name.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Segment Type -->
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold small" for="id_segment_type">Segment Type <span class="text-danger">*</span></label>
+                            <select id="id_segment_type" name="segment_type"
+                                    class="form-select {% if form.segment_type.errors %}is-invalid{% endif %}">
+                                <option value="CUSTOM" {% if form.segment_type.value == 'CUSTOM' or not form.segment_type.value %}selected{% endif %}>Custom Filtered</option>
+                                <option value="ALL_CUSTOMERS" {% if form.segment_type.value == 'ALL_CUSTOMERS' %}selected{% endif %}>All Active Customers</option>
+                                <option value="ALL_LEADS" {% if form.segment_type.value == 'ALL_LEADS' %}selected{% endif %}>All Active Leads</option>
+                                <option value="DYNAMIC" {% if form.segment_type.value == 'DYNAMIC' %}selected{% endif %}>Dynamic Auto-Updating</option>
+                            </select>
+                            {% for error in form.segment_type.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small" for="id_description">Description</label>
+                            <textarea id="id_description" name="description" rows="2"
+                                      class="form-control {% if form.description.errors %}is-invalid{% endif %}"
+                                      placeholder="Briefly describe who is in this segment and why.">{{ form.description.value|default:'' }}</textarea>
+                            {% for error in form.description.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter Criteria Card -->
+            <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+                <div class="card-header bg-white border-0 pt-3 px-4 pb-2">
+                    <h6 class="fw-bold text-dark mb-0">
+                        <i class="fa-solid fa-sliders text-info me-2"></i>Audience Filter Criteria
+                    </h6>
+                    <p class="text-muted small mb-0 mt-1">Leave filters blank to include everyone. Combined filters use AND logic.</p>
+                </div>
+                <div class="card-body px-4 pb-4">
+                    <div class="row g-4">
+
+                        <!-- Source Type -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="id_source_type">Source Channel</label>
+                            <select id="id_source_type" name="source_type" class="form-select">
+                                <option value="">All Sources</option>
+                                <option value="WHATSAPP" {% if filter_conditions.source_type == 'WHATSAPP' %}selected{% endif %}>WhatsApp</option>
+                                <option value="FACEBOOK" {% if filter_conditions.source_type == 'FACEBOOK' %}selected{% endif %}>Facebook Messenger</option>
+                                <option value="INSTAGRAM" {% if filter_conditions.source_type == 'INSTAGRAM' %}selected{% endif %}>Instagram DM</option>
+                                <option value="MANUAL" {% if filter_conditions.source_type == 'MANUAL' %}selected{% endif %}>Manual Entry</option>
+                                <option value="IMPORT" {% if filter_conditions.source_type == 'IMPORT' %}selected{% endif %}>Import</option>
+                            </select>
+                        </div>
+
+                        <!-- Tags Include -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="id_tags_include">
+                                <i class="fa-solid fa-tag text-success me-1"></i>Tags to Include
+                            </label>
+                            <input type="text" id="id_tags_include" name="tags_include"
+                                   value="{{ filter_conditions.tags_include|join:', ' }}"
+                                   class="form-control"
+                                   placeholder="loyal, newsletter, promo2024">
+                            <div class="form-text">Comma-separated. Contacts must have at least one of these tags.</div>
+                        </div>
+
+                        <!-- Tags Exclude -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small" for="id_tags_exclude">
+                                <i class="fa-solid fa-tag text-danger me-1"></i>Tags to Exclude
+                            </label>
+                            <input type="text" id="id_tags_exclude" name="tags_exclude"
+                                   value="{{ filter_conditions.tags_exclude|join:', ' }}"
+                                   class="form-control"
+                                   placeholder="unsubscribed, inactive">
+                            <div class="form-text">Comma-separated. Contacts with any of these tags will be excluded.</div>
+                        </div>
+
+                        <!-- Customer Categories -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small d-block">
+                                <i class="fa-solid fa-star text-warning me-1"></i>Customer Categories
+                            </label>
+                            <div class="d-flex flex-wrap gap-3">
+                                {% for val, label in customer_categories %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           id="cat_{{ val }}" name="customer_categories" value="{{ val }}"
+                                           {% if val in filter_conditions.customer_categories %}checked{% endif %}>
+                                    <label class="form-check-label small" for="cat_{{ val }}">{{ label }}</label>
+                                </div>
+                                {% empty %}
+                                {% for val, label in category_choices %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           id="cat_{{ val }}" name="customer_categories" value="{{ val }}"
+                                           {% if filter_conditions.customer_categories and val in filter_conditions.customer_categories %}checked{% endif %}>
+                                    <label class="form-check-label small" for="cat_{{ val }}">{{ label }}</label>
+                                </div>
+                                {% endfor %}
+                                {% endfor %}
+                                <!-- Fallback static options if context not provided -->
+                                {% if not customer_categories and not category_choices %}
+                                {% for val, label in category_opts %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           id="cat_{{ val }}" name="customer_categories" value="{{ val }}"
+                                           {% if filter_conditions.customer_categories and val in filter_conditions.customer_categories %}checked{% endif %}>
+                                    <label class="form-check-label small" for="cat_{{ val }}">{{ label }}</label>
+                                </div>
+                                {% empty %}
+                                {% for val, label in "VIP:VIP,REGULAR:Regular,PROSPECT:Prospect,INACTIVE:Inactive,LOST:Lost"|split:"," %}
+                                {% endfor %}
+                                <!-- Static fallback -->
+                                {% for item in "VIP,REGULAR,PROSPECT,INACTIVE,LOST"|split:"," %}
+                                {% endfor %}
+                                {% endfor %}
+                                {% endif %}
+                            </div>
+                            <!-- Static fallback always rendered to ensure checkboxes appear -->
+                            <div class="d-flex flex-wrap gap-3 mt-1" id="static-cat-checkboxes">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="cat_VIP" name="customer_categories" value="VIP">
+                                    <label class="form-check-label small" for="cat_VIP">VIP</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="cat_REGULAR" name="customer_categories" value="REGULAR">
+                                    <label class="form-check-label small" for="cat_REGULAR">Regular</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="cat_PROSPECT" name="customer_categories" value="PROSPECT">
+                                    <label class="form-check-label small" for="cat_PROSPECT">Prospect</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="cat_INACTIVE" name="customer_categories" value="INACTIVE">
+                                    <label class="form-check-label small" for="cat_INACTIVE">Inactive</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="cat_LOST" name="customer_categories" value="LOST">
+                                    <label class="form-check-label small" for="cat_LOST">Lost</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Lead Stages -->
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small d-block">
+                                <i class="fa-solid fa-circle-nodes text-primary me-1"></i>Lead Stages
+                            </label>
+                            <div class="d-flex flex-wrap gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="stage_NEW" name="lead_stages" value="NEW"
+                                           {% if filter_conditions.lead_stages and 'NEW' in filter_conditions.lead_stages %}checked{% endif %}>
+                                    <label class="form-check-label small" for="stage_NEW">New</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="stage_QUALIFIED" name="lead_stages" value="QUALIFIED"
+                                           {% if filter_conditions.lead_stages and 'QUALIFIED' in filter_conditions.lead_stages %}checked{% endif %}>
+                                    <label class="form-check-label small" for="stage_QUALIFIED">Qualified</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="stage_PROPOSAL" name="lead_stages" value="PROPOSAL"
+                                           {% if filter_conditions.lead_stages and 'PROPOSAL' in filter_conditions.lead_stages %}checked{% endif %}>
+                                    <label class="form-check-label small" for="stage_PROPOSAL">Proposal</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="stage_NEGOTIATION" name="lead_stages" value="NEGOTIATION"
+                                           {% if filter_conditions.lead_stages and 'NEGOTIATION' in filter_conditions.lead_stages %}checked{% endif %}>
+                                    <label class="form-check-label small" for="stage_NEGOTIATION">Negotiation</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="stage_WON" name="lead_stages" value="WON"
+                                           {% if filter_conditions.lead_stages and 'WON' in filter_conditions.lead_stages %}checked{% endif %}>
+                                    <label class="form-check-label small" for="stage_WON">Won</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="stage_LOST" name="lead_stages" value="LOST"
+                                           {% if filter_conditions.lead_stages and 'LOST' in filter_conditions.lead_stages %}checked{% endif %}>
+                                    <label class="form-check-label small" for="stage_LOST">Lost</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Has Phone -->
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small d-block">
+                                <i class="fa-solid fa-phone text-success me-1"></i>Has Phone
+                            </label>
+                            <div class="d-flex gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" id="phone_any" name="has_phone" value=""
+                                           {% if not filter_conditions.has_phone %}checked{% endif %}>
+                                    <label class="form-check-label small" for="phone_any">Any</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" id="phone_yes" name="has_phone" value="yes"
+                                           {% if filter_conditions.has_phone == 'yes' %}checked{% endif %}>
+                                    <label class="form-check-label small" for="phone_yes">Yes</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" id="phone_no" name="has_phone" value="no"
+                                           {% if filter_conditions.has_phone == 'no' %}checked{% endif %}>
+                                    <label class="form-check-label small" for="phone_no">No</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Has Email -->
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small d-block">
+                                <i class="fa-solid fa-envelope text-info me-1"></i>Has Email
+                            </label>
+                            <div class="d-flex gap-3">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" id="email_any" name="has_email" value=""
+                                           {% if not filter_conditions.has_email %}checked{% endif %}>
+                                    <label class="form-check-label small" for="email_any">Any</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" id="email_yes" name="has_email" value="yes"
+                                           {% if filter_conditions.has_email == 'yes' %}checked{% endif %}>
+                                    <label class="form-check-label small" for="email_yes">Yes</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" id="email_no" name="has_email" value="no"
+                                           {% if filter_conditions.has_email == 'no' %}checked{% endif %}>
+                                    <label class="form-check-label small" for="email_no">No</label>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview Audience Card -->
+            <div class="card border-0 shadow-sm rounded-3 bg-white mb-4">
+                <div class="card-body px-4 py-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-1">
+                            <i class="fa-solid fa-magnifying-glass-chart text-primary me-2"></i>Audience Preview
+                        </h6>
+                        <p class="text-muted small mb-0">Click to estimate how many contacts match the current filters.</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <div id="preview-result" class="text-muted small" style="display:none !important;"></div>
+                        <span id="preview-badge" class="badge bg-light text-dark border fs-6 px-3 py-2" style="display:none;"></span>
+                        <button type="button" id="preview-btn" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+                            <i class="fa-solid fa-eye" id="preview-icon"></i>
+                            <span id="preview-btn-text">Preview Audience</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="d-flex justify-content-between align-items-center">
+                <a href="{% url 'campaign_segment_list' %}" class="btn btn-outline-secondary">
+                    <i class="fa-solid fa-xmark me-1"></i>Cancel
+                </a>
+                <button type="submit" class="btn btn-primary px-4">
+                    <i class="fa-solid fa-floppy-disk me-2"></i>Save Segment
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    // Restore saved checkbox state from server for static-cat-checkboxes
+    const savedCats = {{ filter_conditions.customer_categories|default:"[]"|safe }};
+    if (savedCats && savedCats.length) {
+        document.querySelectorAll('#static-cat-checkboxes input[type="checkbox"]').forEach(function (cb) {
+            if (savedCats.includes(cb.value)) cb.checked = true;
+        });
+    }
+
+    // Audience preview AJAX
+    const previewBtn = document.getElementById('preview-btn');
+    const previewIcon = document.getElementById('preview-icon');
+    const previewBtnText = document.getElementById('preview-btn-text');
+    const previewBadge = document.getElementById('preview-badge');
+
+    if (previewBtn) {
+        previewBtn.addEventListener('click', function () {
+            previewBtn.disabled = true;
+            previewIcon.className = 'fa-solid fa-spinner fa-spin';
+            previewBtnText.textContent = 'Loading…';
+            previewBadge.style.display = 'none';
+
+            const form = previewBtn.closest('form');
+            const data = new FormData(form);
+
+            fetch("{% url 'campaign_api_preview_audience' %}", {
+                method: 'POST',
+                headers: {'X-CSRFToken': data.get('csrfmiddlewaretoken')},
+                body: data,
+            })
+            .then(function (resp) { return resp.json(); })
+            .then(function (json) {
+                const count = json.count !== undefined ? json.count : (json.estimated_count !== undefined ? json.estimated_count : '?');
+                previewBadge.textContent = count.toLocaleString() + ' contacts match';
+                previewBadge.className = 'badge fs-6 px-3 py-2 ' + (count > 0 ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border');
+                previewBadge.style.display = '';
+            })
+            .catch(function () {
+                previewBadge.textContent = 'Preview unavailable';
+                previewBadge.className = 'badge bg-danger-subtle text-danger border border-danger-subtle fs-6 px-3 py-2';
+                previewBadge.style.display = '';
+            })
+            .finally(function () {
+                previewBtn.disabled = false;
+                previewIcon.className = 'fa-solid fa-eye';
+                previewBtnText.textContent = 'Preview Audience';
+            });
+        });
+    }
+})();
+</script>
+{% endblock %}

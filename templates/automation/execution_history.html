@@ -1,0 +1,136 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Execution History — SocialReach AI{% endblock %}
+{% block page_title %}Workflow Execution Logs{% endblock %}
+
+{% block topbar_actions %}
+<div class="d-flex align-items-center gap-2">
+    <a href="{% url 'business_automation' %}" class="btn btn-light border btn-sm">
+        <i class="fa-solid fa-arrow-left me-1"></i>Dashboard
+    </a>
+    <a href="{% url 'automation_workflows' %}" class="btn btn-outline-primary btn-sm">
+        <i class="fa-solid fa-diagram-project me-1"></i>Workflows
+    </a>
+</div>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+
+    <!-- Filters -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-3 mb-4">
+        <form method="get" class="row g-2 align-items-center">
+            <div class="col-md-4">
+                <select name="workflow_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Workflows</option>
+                    {% for w in workflows_list %}
+                        <option value="{{ w.id }}" {% if selected_workflow_id == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All Statuses</option>
+                    <option value="COMPLETED" {% if status_filter == 'COMPLETED' %}selected{% endif %}>Completed</option>
+                    <option value="FAILED" {% if status_filter == 'FAILED' %}selected{% endif %}>Failed</option>
+                    <option value="RUNNING" {% if status_filter == 'RUNNING' %}selected{% endif %}>Running</option>
+                    <option value="WAITING" {% if status_filter == 'WAITING' %}selected{% endif %}>Waiting / Delayed</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Executions Table -->
+    <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+        {% if page_obj.object_list %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted">
+                        <tr>
+                            <th>Execution ID</th>
+                            <th>Workflow</th>
+                            <th>Channel</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th>Started At</th>
+                            <th>Duration</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ex in page_obj.object_list %}
+                        <tr>
+                            <td><code>#{{ ex.id }}</code></td>
+                            <td>
+                                <a href="{% url 'automation_workflow_builder' ex.workflow.id %}" class="fw-bold text-dark text-decoration-none">
+                                    {{ ex.workflow.name }}
+                                </a>
+                                <span class="small text-muted ms-1">(v{{ ex.workflow_version }})</span>
+                            </td>
+                            <td>
+                                {% if ex.channel == 'WHATSAPP' %}
+                                    <span class="badge bg-success-subtle text-success"><i class="fa-brands fa-whatsapp me-1"></i>WhatsApp</span>
+                                {% elif ex.channel == 'FACEBOOK' %}
+                                    <span class="badge bg-primary-subtle text-primary"><i class="fa-brands fa-facebook-messenger me-1"></i>Messenger</span>
+                                {% elif ex.channel == 'INSTAGRAM' %}
+                                    <span class="badge bg-danger-subtle text-danger"><i class="fa-brands fa-instagram me-1"></i>Instagram</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary">{{ ex.channel|default:"General" }}</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ ex.contact.full_name|default:"—" }}</td>
+                            <td>
+                                {% if ex.status == 'COMPLETED' %}
+                                    <span class="badge bg-success-subtle text-success"><i class="fa-solid fa-check me-1"></i>Completed</span>
+                                {% elif ex.status == 'FAILED' %}
+                                    <span class="badge bg-danger-subtle text-danger"><i class="fa-solid fa-circle-xmark me-1"></i>Failed</span>
+                                {% elif ex.status == 'RUNNING' %}
+                                    <span class="badge bg-primary-subtle text-primary"><i class="fa-solid fa-spinner fa-spin me-1"></i>Running</span>
+                                {% elif ex.status == 'WAITING' %}
+                                    <span class="badge bg-warning-subtle text-warning"><i class="fa-solid fa-clock me-1"></i>Waiting</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary">{{ ex.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="small text-muted">{{ ex.started_at|date:"M d, Y H:i:s" }}</td>
+                            <td class="small text-muted">{{ ex.duration_seconds }}s</td>
+                            <td class="text-end">
+                                <a href="{% url 'automation_execution_detail' ex.id %}" class="btn btn-light border btn-sm">
+                                    <i class="fa-solid fa-eye me-1"></i>Timeline
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <nav class="d-flex justify-content-center mt-4">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&status={{ status_filter }}&workflow_id={{ selected_workflow_id }}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&status={{ status_filter }}&workflow_id={{ selected_workflow_id }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+
+        {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="fa-solid fa-clock-rotate-left fs-1 mb-3 opacity-50"></i>
+                <h6>No execution records found</h6>
+                <p class="small">Incoming channel events and simulation runs will appear here in real time.</p>
+            </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

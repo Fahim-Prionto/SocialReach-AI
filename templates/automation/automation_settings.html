@@ -1,0 +1,79 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Automation Settings — SocialReach AI{% endblock %}
+{% block page_title %}Automation Settings & Quotas{% endblock %}
+
+{% block topbar_actions %}
+<a href="{% url 'business_automation' %}" class="btn btn-light border btn-sm">
+    <i class="fa-solid fa-arrow-left me-1"></i>Back to Dashboard
+</a>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+
+    <div class="row g-4">
+        <!-- Settings Form -->
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+                <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-sliders text-primary me-2"></i>Tenant Automation Preferences</h6>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="form-check form-switch mb-4">
+                        <input class="form-check-input" type="checkbox" id="automation_enabled" name="automation_enabled" {% if auto_settings.automation_enabled %}checked{% endif %}>
+                        <label class="form-check-label fw-semibold" for="automation_enabled">Enable Automation Engine for this Business</label>
+                        <div class="form-text small">When disabled, all active workflows are paused and inbound triggers are skipped.</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold">Default Execution Timeout (Seconds)</label>
+                        <input type="number" name="default_execution_timeout" class="form-control" value="{{ auto_settings.default_execution_timeout }}" min="5" max="120">
+                        <div class="form-text small">Maximum duration a single workflow execution is allowed to run before timeout protection halts execution.</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fa-solid fa-floppy-disk me-1"></i>Save Settings
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Quota Progress Card -->
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-4">
+                <h6 class="fw-bold mb-3 text-dark"><i class="fa-solid fa-gauge-high text-primary me-2"></i>Subscription Plan Limits</h6>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>Active Workflows</span>
+                        <span>{{ active_workflows_count }} / {{ auto_settings.max_active_workflows }}</span>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar bg-success" style="width: {% widthratio active_workflows_count auto_settings.max_active_workflows 100 %}%;"></div>
+                    </div>
+                    <small class="text-muted">Maximum concurrent active workflows permitted by your subscription tier.</small>
+                </div>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between small fw-semibold mb-1">
+                        <span>Monthly Executions This Month</span>
+                        <span>{{ monthly_executions_count }} / {{ auto_settings.max_monthly_executions }}</span>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        <div class="progress-bar bg-primary" style="width: {% widthratio monthly_executions_count auto_settings.max_monthly_executions 100 %}%;"></div>
+                    </div>
+                    <small class="text-muted">Resets automatically on the first day of each billing month.</small>
+                </div>
+
+                <div class="p-3 rounded-3 bg-light border small text-muted">
+                    <i class="fa-solid fa-shield-halved text-primary me-1"></i>
+                    Need additional workflow seats or higher monthly volume? Upgrade your subscription under <strong>Billing & Plans</strong>.
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

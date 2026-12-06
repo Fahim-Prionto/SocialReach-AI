@@ -1,0 +1,12 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Payment Reports — SocialReach AI{% endblock %}
+{% block page_title %}Receivables & Collection Analytics{% endblock %}
+{% block breadcrumb_item %}Payment Report{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4 mb-4">
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-success"><span class="text-muted small">Total Collections</span><h4 class="fw-bold my-1 text-success">{{ crm_settings.currency_symbol }} {{ total_collected|floatformat:2 }}</h4></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-danger"><span class="text-muted small">Outstanding Balance Due</span><h4 class="fw-bold my-1 text-danger">{{ crm_settings.currency_symbol }} {{ total_due|floatformat:2 }}</h4></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm p-3 bg-white border-start border-4 border-info"><span class="text-muted small">Payment Receipts</span><h4 class="fw-bold my-1 text-info">{{ payments_count }}</h4></div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base_dashboard.html" %}
+{% block title %}CRM Reports & Analytics — SocialReach AI{% endblock %}
+{% block page_title %}CRM Reports & Analytics{% endblock %}
+{% block breadcrumb_item %}Reports{% endblock %}
+
+{% block dashboard_content %}
+<div class="row g-4">
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-3 bg-primary bg-opacity-10 text-primary p-3 fs-4"><i class="fa-solid fa-chart-line"></i></div>
+                <div><h6 class="fw-bold mb-0">Sales & Revenue</h6><span class="text-muted small">Daily, monthly & product sales</span></div>
+            </div>
+            <p class="text-muted small mb-3">Analyze sales trends, closed deal volumes, and product revenue performance.</p>
+            <a href="{% url 'crm_report_sales' %}" class="btn btn-outline-primary btn-sm w-100 mt-auto">Open Sales Report</a>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-3 bg-info bg-opacity-10 text-info p-3 fs-4"><i class="fa-solid fa-funnel-dollar"></i></div>
+                <div><h6 class="fw-bold mb-0">Lead Analytics</h6><span class="text-muted small">Sources & conversion pipeline</span></div>
+            </div>
+            <p class="text-muted small mb-3">Track conversion rates, channel attribution, and lead velocity.</p>
+            <a href="{% url 'crm_report_leads' %}" class="btn btn-outline-info btn-sm w-100 mt-auto">Open Lead Report</a>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-3 bg-success bg-opacity-10 text-success p-3 fs-4"><i class="fa-solid fa-user-group"></i></div>
+                <div><h6 class="fw-bold mb-0">Customer Insights</h6><span class="text-muted small">Growth, category & top clients</span></div>
+            </div>
+            <p class="text-muted small mb-3">Evaluate customer retention, individual vs business ratios, and top spenders.</p>
+            <a href="{% url 'crm_report_customers' %}" class="btn btn-outline-success btn-sm w-100 mt-auto">Open Customer Report</a>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-3 bg-warning bg-opacity-10 text-warning p-3 fs-4"><i class="fa-solid fa-id-badge"></i></div>
+                <div><h6 class="fw-bold mb-0">Team Performance</h6><span class="text-muted small">Rep stats, targets & commission</span></div>
+            </div>
+            <p class="text-muted small mb-3">Review employee sales quotas, achievement percentages, and payouts.</p>
+            <a href="{% url 'crm_report_employees' %}" class="btn btn-outline-warning btn-sm w-100 mt-auto">Open Team Report</a>
+        </div>
+    </div>
+    <div class="col-md-6 col-lg-4">
+        <div class="card border-0 shadow-sm p-4 h-100">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="rounded-3 bg-danger bg-opacity-10 text-danger p-3 fs-4"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                <div><h6 class="fw-bold mb-0">Collections & Due</h6><span class="text-muted small">Payments, aging & overdue</span></div>
+            </div>
+            <p class="text-muted small mb-3">Monitor cash collections, payment channels, and unpaid receivable balances.</p>
+            <a href="{% url 'crm_report_payments' %}" class="btn btn-outline-danger btn-sm w-100 mt-auto">Open Payment Report</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

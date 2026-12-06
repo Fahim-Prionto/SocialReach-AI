@@ -1,0 +1,109 @@
+{% extends "base_auth.html" %}
+
+{% block title %}Register Business — SocialReach AI{% endblock %}
+
+{% block auth_content %}
+<h4 class="fw-bold mb-1">Get started with SocialReach AI</h4>
+<p class="text-muted small mb-4">Register your business and owner account</p>
+
+{% if form.non_field_errors %}
+    <div class="alert alert-danger py-2 small" role="alert">
+        {% for error in form.non_field_errors %}
+            <div><i class="fa-solid fa-circle-exclamation me-1"></i> {{ error }}</div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<form method="post" action="{% url 'register' %}" class="needs-loading">
+    {% csrf_token %}
+
+    <div class="mb-3">
+        <label for="id_business_name" class="form-label small fw-semibold">Business Name</label>
+        <input type="text" name="business_name" id="id_business_name" class="form-control {% if form.business_name.errors %}is-invalid{% endif %}" value="{{ form.business_name.value|default:'' }}" placeholder="Acme Media Agency" required>
+        {% for error in form.business_name.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-sm-6">
+            <label for="id_first_name" class="form-label small fw-semibold">First Name</label>
+            <input type="text" name="first_name" id="id_first_name" class="form-control {% if form.first_name.errors %}is-invalid{% endif %}" value="{{ form.first_name.value|default:'' }}" placeholder="John" required>
+            {% for error in form.first_name.errors %}
+                <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+        </div>
+        <div class="col-sm-6">
+            <label for="id_last_name" class="form-label small fw-semibold">Last Name</label>
+            <input type="text" name="last_name" id="id_last_name" class="form-control {% if form.last_name.errors %}is-invalid{% endif %}" value="{{ form.last_name.value|default:'' }}" placeholder="Doe" required>
+            {% for error in form.last_name.errors %}
+                <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <label for="id_email" class="form-label small fw-semibold">Work Email</label>
+        <input type="email" name="email" id="id_email" class="form-control {% if form.email.errors %}is-invalid{% endif %}" value="{{ form.email.value|default:'' }}" placeholder="owner@company.com" required>
+        {% for error in form.email.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="mb-3">
+        <label for="id_phone_number" class="form-label small fw-semibold">Phone Number (Optional)</label>
+        <input type="text" name="phone_number" id="id_phone_number" class="form-control {% if form.phone_number.errors %}is-invalid{% endif %}" value="{{ form.phone_number.value|default:'' }}" placeholder="+1 (555) 000-0000">
+        {% for error in form.phone_number.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="mb-3">
+        <label for="id_password1" class="form-label small fw-semibold">Password</label>
+        <div class="password-input-group">
+            <input type="password" name="password1" id="id_password1" class="form-control {% if form.password1.errors %}is-invalid{% endif %}" placeholder="••••••••" required>
+            <button type="button" class="password-toggle" data-target="id_password1" aria-label="Toggle password visibility">
+                <i class="fa-regular fa-eye"></i>
+            </button>
+        </div>
+        {% for error in form.password1.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="mb-3">
+        <label for="id_password2" class="form-label small fw-semibold">Confirm Password</label>
+        <div class="password-input-group">
+            <input type="password" name="password2" id="id_password2" class="form-control {% if form.password2.errors %}is-invalid{% endif %}" placeholder="••••••••" required>
+            <button type="button" class="password-toggle" data-target="id_password2" aria-label="Toggle password visibility">
+                <i class="fa-regular fa-eye"></i>
+            </button>
+        </div>
+        {% for error in form.password2.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <div class="mb-4 form-check">
+        <input type="checkbox" name="accept_terms" class="form-check-input {% if form.accept_terms.errors %}is-invalid{% endif %}" id="id_accept_terms" required>
+        <label class="form-check-label small text-muted" for="id_accept_terms">
+            I agree to the <a href="#" class="text-decoration-none">Terms of Service</a> and <a href="#" class="text-decoration-none">Privacy Policy</a>
+        </label>
+        {% for error in form.accept_terms.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+        {% endfor %}
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100 py-2">
+        <span>Create Business Account</span>
+    </button>
+</form>
+
+<div class="text-center mt-4 pt-2 border-top">
+    <p class="small text-muted mb-0">
+        Already have an account? 
+        <a href="{% url 'login' %}" class="fw-semibold text-decoration-none" style="color: var(--primary);">Sign in</a>
+    </p>
+</div>
+{% endblock %}
+

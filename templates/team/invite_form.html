@@ -1,0 +1,71 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Invite Team Member — {{ business.name }} | SocialReach AI{% endblock %}
+{% block page_title %}Invite Team Member{% endblock %}
+{% block breadcrumb_item %}
+<a href="{% url 'team_list' %}" class="text-muted text-decoration-none">Team</a> / Invite
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-3 p-4 bg-white">
+            <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-1 text-dark">Send Team Invitation</h5>
+                    <p class="text-muted small mb-0">Invite a colleague or team specialist to collaborate on {{ business.name }}.</p>
+                </div>
+                <a href="{% url 'team_list' %}" class="btn btn-sm btn-light border">
+                    <i class="fa-solid fa-arrow-left me-1"></i> Back to Team
+                </a>
+            </div>
+
+            <form method="post" class="needs-loading">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark">Email Address <span class="text-danger">*</span></label>
+                    {{ form.email }}
+                    {% if form.email.errors %}
+                    <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">First Name (Optional)</label>
+                        {{ form.first_name }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Last Name (Optional)</label>
+                        {{ form.last_name }}
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small text-dark">Workspace Role <span class="text-danger">*</span></label>
+                    {{ form.role }}
+                    <div class="text-muted small mt-1" style="font-size: 0.75rem;">
+                        Roles define operational permissions (e.g. Support agents can respond to chats; Managers can schedule posts and manage campaigns).
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{% url 'team_list' %}" class="btn btn-light border">Cancel</a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fa-solid fa-paper-plane me-1"></i> Send Invitation
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

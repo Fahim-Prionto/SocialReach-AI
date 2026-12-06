@@ -1,0 +1,134 @@
+{% extends "base_dashboard.html" %}
+{% block title %}Media Library — {{ business.name }}{% endblock %}
+{% block page_title %}Content Studio Media Library{% endblock %}
+
+{% block dashboard_content %}
+<div class="container-fluid px-0">
+    {% include "content_studio/_subnav.html" with active_tab="media" %}
+
+    <div class="row g-4">
+        <!-- Upload & Folders Sidebar -->
+        <div class="col-lg-4">
+            {% if can_upload %}
+            <div class="card border-0 shadow-sm rounded-3 mb-4">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0"><i class="fa-solid fa-cloud-arrow-up text-primary me-2"></i>Upload Media Asset</h6>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{% url 'content_studio_media_upload' %}" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">File (JPG, PNG, WEBP max 10MB; MP4/MOV max 100MB)</label>
+                            <input type="file" name="file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Title</label>
+                            <input type="text" name="title" class="form-control form-control-sm" placeholder="Optional title">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Folder</label>
+                            <select name="folder" class="form-select form-select-sm">
+                                <option value="">Root / Unfiled</option>
+                                {% for f in folders %}
+                                <option value="{{ f.id }}">{{ f.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Alt Text (Accessibility)</label>
+                            <input type="text" name="alt_text" class="form-control form-control-sm" placeholder="Describe image content...">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Tags</label>
+                            <input type="text" name="tags" class="form-control form-control-sm" placeholder="product, banner, summer">
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm w-100">Upload Asset</button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if can_manage %}
+            <div class="card border-0 shadow-sm rounded-3">
+                <div class="card-header bg-white border-bottom py-3">
+                    <h6 class="fw-bold mb-0">Folders</h6>
+                </div>
+                <div class="card-body">
+                    <form method="post" action="{% url 'content_studio_folder_create' %}" class="d-flex gap-2 mb-3">
+                        {% csrf_token %}
+                        {{ folder_form.name }}
+                        <button type="submit" class="btn btn-sm btn-outline-primary">Add</button>
+                    </form>
+                    <div class="list-group list-group-flush small">
+                        <a href="{% url 'content_studio_media' %}" class="list-group-item list-group-item-action {% if not folder_filter %}active{% endif %}">All Assets</a>
+                        {% for f in folders %}
+                        <a href="?folder={{ f.id }}" class="list-group-item list-group-item-action {% if folder_filter == f.id %}active{% endif %}">
+                            <i class="fa-regular fa-folder me-1"></i>{{ f.name }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Media Grid -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-3 mb-3">
+                <div class="card-body py-2">
+                    <form method="get" class="row g-2 align-items-center">
+                        <div class="col-md-6">
+                            <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Search assets...">
+                        </div>
+                        <div class="col-md-4">
+                            <select name="type" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">All Media Types</option>
+                                <option value="IMAGE" {% if type_filter == 'IMAGE' %}selected{% endif %}>Images</option>
+                                <option value="VIDEO" {% if type_filter == 'VIDEO' %}selected{% endif %}>Videos</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-sm btn-primary w-100">Filter</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                {% for asset in assets %}
+                <div class="col-sm-6 col-md-4">
+                    <div class="card border-0 shadow-sm rounded-3 h-100">
+                        {% if asset.media_type == 'IMAGE' %}
+                        <img src="{% url 'content_studio_media_serve' asset.id %}" alt="{{ asset.alt_text }}" class="card-img-top" style="height: 150px; object-fit: cover;">
+                        {% else %}
+                        <div class="bg-dark text-white d-flex align-items-center justify-content-center" style="height: 150px;">
+                            <i class="fa-solid fa-film fa-2x"></i>
+                        </div>
+                        {% endif %}
+                        <div class="card-body p-2">
+                            <div class="fw-semibold small text-truncate">{{ asset.title|default:asset.original_filename }}</div>
+                            <div class="small text-muted">
+                                {{ asset.media_type }}
+                                {% if asset.width and asset.height %}· {{ asset.width }}x{{ asset.height }}{% endif %}
+                                · {{ asset.file_size|filesizeformat }}
+                            </div>
+                        </div>
+                        <div class="card-footer bg-white border-top-0 p-2 d-flex justify-content-between">
+                            <a href="{% url 'content_studio_media_serve' asset.id %}" target="_blank" class="btn btn-sm btn-outline-secondary">Open</a>
+                            {% if can_manage %}
+                            <form method="post" action="{% url 'content_studio_media_delete' asset.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12 text-center py-5 text-muted">No media assets uploaded yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

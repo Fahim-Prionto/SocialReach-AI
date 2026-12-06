@@ -1,0 +1,115 @@
+{% extends "base_dashboard.html" %}
+
+{% block title %}Business Profile — {{ business.name }} | SocialReach AI{% endblock %}
+{% block page_title %}Business Profile{% endblock %}
+{% block breadcrumb_item %}Profile{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm rounded-3 p-4">
+            <div class="d-flex justify-content-between align-items-center pb-3 mb-4 border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-1 text-dark">Business Profile & Branding</h5>
+                    <p class="text-muted small mb-0">Update your public business identity and company information.</p>
+                </div>
+                <span class="badge bg-primary bg-opacity-10 text-primary py-2 px-3 fw-medium">
+                    <i class="fa-solid fa-shield-halved me-1"></i> Admin Only
+                </span>
+            </div>
+
+            <form method="post" enctype="multipart/form-data" class="needs-loading">
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Current Logo Preview & Upload -->
+                <div class="d-flex align-items-center gap-4 mb-4 p-3 bg-light rounded-3">
+                    {% if business.logo %}
+                        <img src="{{ business.logo.url }}" alt="{{ business.name }}" class="rounded-circle border" style="width: 72px; height: 72px; object-fit: cover;">
+                    {% else %}
+                        <div class="rounded-circle bg-secondary bg-opacity-25 text-secondary d-flex align-items-center justify-content-center fw-bold fs-4" style="width: 72px; height: 72px;">
+                            {{ business.name|first|upper }}
+                        </div>
+                    {% endif %}
+                    <div class="flex-grow-1">
+                        <label class="form-label fw-semibold small text-dark mb-1">Company Logo</label>
+                        {{ form.logo }}
+                        <div class="text-muted small mt-1" style="font-size: 0.75rem;">PNG, JPG, or SVG. Maximum file size 5MB.</div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Business Name <span class="text-danger">*</span></label>
+                        {{ form.name }}
+                        {% if form.name.errors %}
+                        <div class="text-danger small mt-1">{{ form.name.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Business Email <span class="text-danger">*</span></label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                        <div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Phone Number</label>
+                        {{ form.phone_number }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small text-dark">Website URL</label>
+                        {{ form.website }}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark">Business Address</label>
+                    {{ form.address }}
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold small text-dark">Company Description</label>
+                    {{ form.description }}
+                </div>
+
+                <!-- Readonly Business Metadata -->
+                <div class="card bg-light border-0 p-3 mb-4 rounded-3">
+                    <h6 class="fw-bold text-dark small mb-2"><i class="fa-solid fa-lock text-muted me-1"></i>Protected Ownership Information</h6>
+                    <div class="row g-2 text-muted" style="font-size: 0.8rem;">
+                        <div class="col-sm-6">
+                            <span>Owner: </span><strong class="text-dark">{{ business.owner.get_full_name|default:business.owner.email }} ({{ business.owner.email }})</strong>
+                        </div>
+                        <div class="col-sm-6">
+                            <span>Workspace Slug: </span><code class="text-dark">{{ business.slug }}</code>
+                        </div>
+                        <div class="col-sm-6">
+                            <span>Status: </span><span class="badge bg-success bg-opacity-10 text-success">{{ business.get_status_display }}</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span>Created: </span><span class="text-dark">{{ business.created_at|date:"M d, Y" }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2">
+                    <a href="{% url 'business_dashboard' %}" class="btn btn-light border">Cancel</a>
+                    <button type="submit" class="btn btn-primary px-4">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
