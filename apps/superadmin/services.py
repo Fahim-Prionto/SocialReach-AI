@@ -135,14 +135,30 @@ class PlatformOperationsService:
         except Exception as exc:
             redis_error = str(exc)
 
+        from apps.businesses.schema_manager import iter_provisioned_businesses
+
+        failed_social_targets = 0
+        unknown_social_targets = 0
+        failed_campaigns = 0
+        failed_ai_calls = 0
+
+        for _biz in iter_provisioned_businesses():
+            try:
+                failed_social_targets += SocialPostTarget.objects.filter(status=SocialPostTarget.TargetStatus.FAILED).count()
+                unknown_social_targets += SocialPostTarget.objects.filter(dispatch_outcome=SocialPostTarget.DispatchOutcome.UNKNOWN).count()
+                failed_campaigns += Campaign.objects.filter(status=Campaign.Status.FAILED).count()
+                failed_ai_calls += AIUsageLog.objects.filter(success=False).count()
+            except Exception:
+                continue
+
         return {
             'postgresql': {'ok': db_ok, 'error': db_error},
             'redis': {'ok': redis_ok, 'error': redis_error},
             'failed_webhooks': WebhookEvent.objects.filter(processing_status=WebhookEvent.Status.FAILED).count(),
-            'failed_social_targets': SocialPostTarget.objects.filter(status=SocialPostTarget.TargetStatus.FAILED).count(),
-            'unknown_social_targets': SocialPostTarget.objects.filter(dispatch_outcome=SocialPostTarget.DispatchOutcome.UNKNOWN).count(),
-            'failed_campaigns': Campaign.objects.filter(status=Campaign.Status.FAILED).count(),
-            'failed_ai_calls': AIUsageLog.objects.filter(success=False).count(),
+            'failed_social_targets': failed_social_targets,
+            'unknown_social_targets': unknown_social_targets,
+            'failed_campaigns': failed_campaigns,
+            'failed_ai_calls': failed_ai_calls,
             'error_connections': ChannelConnection.objects.filter(status=ChannelConnection.Status.ERROR).count(),
         }
 

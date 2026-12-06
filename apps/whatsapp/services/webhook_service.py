@@ -79,45 +79,49 @@ class WhatsAppWebhookService:
         payload = webhook_event.payload
         try:
             # Determine which ChannelConnection this belongs to
-            conn = cls._find_channel_connection(payload)
+            conn = cls._find_channel_connection(payload) or webhook_event.channel_connection
             if conn:
                 webhook_event.channel_connection = conn
                 webhook_event.business = conn.business
                 webhook_event.save(update_fields=['channel_connection', 'business'])
 
-            # Process each entry / change
-            for entry in payload.get('entry', []):
-                for change in entry.get('changes', []):
-                    if change.get('field') != 'messages':
-                        continue
-                    value = change.get('value', {})
+            target_business = webhook_event.business or (conn.business if conn else None)
+            from apps.businesses.schema_manager import tenant_schema_context
 
-                    # Inbound messages
-                    for message_payload in value.get('messages', []):
-                        try:
-                            WhatsAppMessageService.process_inbound_message(
-                                message_payload=message_payload,
-                                channel_connection=conn,
-                            )
-                        except Exception as exc:
-                            logger.error(
-                                "Error processing inbound message in event #%d: %s",
-                                webhook_event.pk, type(exc).__name__,
-                            )
+            with tenant_schema_context(target_business):
+                # Process each entry / change
+                for entry in payload.get('entry', []):
+                    for change in entry.get('changes', []):
+                        if change.get('field') != 'messages':
+                            continue
+                        value = change.get('value', {})
 
-                    # Status updates
-                    for status_payload in value.get('statuses', []):
-                        if conn:
+                        # Inbound messages
+                        for message_payload in value.get('messages', []):
                             try:
-                                WhatsAppStatusService.process_status_update(
-                                    status_payload=status_payload,
+                                WhatsAppMessageService.process_inbound_message(
+                                    message_payload=message_payload,
                                     channel_connection=conn,
                                 )
                             except Exception as exc:
                                 logger.error(
-                                    "Error processing status update in event #%d: %s",
+                                    "Error processing inbound message in event #%d: %s",
                                     webhook_event.pk, type(exc).__name__,
                                 )
+
+                        # Status updates
+                        for status_payload in value.get('statuses', []):
+                            if conn:
+                                try:
+                                    WhatsAppStatusService.process_status_update(
+                                        status_payload=status_payload,
+                                        channel_connection=conn,
+                                    )
+                                except Exception as exc:
+                                    logger.error(
+                                        "Error processing status update in event #%d: %s",
+                                        webhook_event.pk, type(exc).__name__,
+                                    )
 
             webhook_event.mark_processed()
             webhook_event.save(update_fields=['processing_status', 'processed_at'])

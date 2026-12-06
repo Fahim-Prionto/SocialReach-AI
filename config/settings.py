@@ -124,6 +124,10 @@ DATABASES = {
     }
 }
 
+DATABASE_ROUTERS = [
+    'apps.businesses.schema_manager.TenantSchemaRouter',
+]
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 

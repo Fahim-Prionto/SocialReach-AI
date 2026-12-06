@@ -40,6 +40,7 @@
                 <tr>
                     <th>Organization</th>
                     <th>Slug</th>
+                    <th>DB Schema</th>
                     <th>Owner</th>
                     <th>Status</th>
                     <th>Created</th>
@@ -54,6 +55,13 @@
                         <div class="small text-muted">{{ b.email }}</div>
                     </td>
                     <td><code>{{ b.slug }}</code></td>
+                    <td>
+                        {% if b.schema_name %}
+                            <code>{{ b.schema_name }}</code>
+                        {% else %}
+                            <span class="text-muted small">Pending</span>
+                        {% endif %}
+                    </td>
                     <td>
                         <div>{{ b.owner.get_full_name }}</div>
                         <div class="small text-muted">{{ b.owner.email }}</div>
@@ -71,14 +79,22 @@
                     </td>
                     <td class="small text-muted">{{ b.created_at|date:"M d, Y" }}</td>
                     <td class="text-end">
-                        <a href="{% url 'superadmin_business_detail' pk=b.pk %}" class="btn btn-sm btn-outline-primary">
-                            Details & Actions
-                        </a>
+                        <div class="d-inline-flex gap-1">
+                            <a href="{% url 'superadmin_business_detail' pk=b.pk %}" class="btn btn-sm btn-outline-primary">
+                                Details & Actions
+                            </a>
+                            <form action="{% url 'superadmin_business_delete' pk=b.pk %}" method="post" class="d-inline" onsubmit="return confirm('PERMANENT ACTION: Delete {{ b.name|escapejs }} and DROP its PostgreSQL schema {% if b.schema_name %}({{ b.schema_name|escapejs }}) {% endif %}with all tables & data?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Business & Schema">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="6" class="text-center py-5 text-muted">
+                    <td colspan="7" class="text-center py-5 text-muted">
                         <i class="fa-solid fa-folder-open fa-2x mb-2 text-secondary"></i>
                         <div>No businesses found matching this filter.</div>
                     </td>

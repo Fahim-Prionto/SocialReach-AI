@@ -274,6 +274,11 @@ class SubscriptionLifecycleService:
         price = PlanPrice.objects.filter(pk=target_price_id).first() if target_price_id else sub.price
         cls._activate_subscription_locked(sub=sub, plan=plan, price=price, actor=admin_user, reason=f"Manual payment {tx.transaction_reference} approved")
 
+        if tx.business.is_approved and not tx.business.schema_provisioned:
+            from apps.businesses.schema_manager import provision_business_schema
+
+            provision_business_schema(tx.business)
+
         SubscriptionAuditLog.objects.create(
             business=tx.business,
             actor=admin_user,

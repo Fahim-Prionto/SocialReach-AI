@@ -11,22 +11,24 @@ def compute_daily_analytics_snapshots_task(business_id: int | None = None) -> di
     from apps.analytics.services.bi_service import BusinessIntelligenceService
     from apps.analytics.services.date_utils import resolve_date_window
     from apps.businesses.models import Business
+    from apps.businesses.schema_manager import tenant_schema_context
 
-    qs = Business.objects.filter(is_active=True).exclude(status__in=['REJECTED', 'SUSPENDED'])
+    qs = Business.objects.filter(is_active=True, schema_provisioned=True).exclude(status__in=['REJECTED', 'SUSPENDED'])
     if business_id:
         qs = qs.filter(pk=business_id)
 
     computed = 0
-    for biz in qs:
-        window = resolve_date_window(biz, preset='today')
-        overview = BusinessIntelligenceService.get_overview_metrics(biz, window, use_cache=False)
-        serializable = {k: (str(v) if hasattr(v, 'quantize') else v) for k, v in overview.items()}
-        AnalyticsDailySnapshot.objects.update_or_create(
-            business=biz,
-            snapshot_date=window.start_date,
-            defaults={'metrics_data': serializable, 'computed_at': timezone.now()},
-        )
-        computed += 1
+    for biz in list(qs):
+        with tenant_schema_context(biz):
+            window = resolve_date_window(biz, preset='today')
+            overview = BusinessIntelligenceService.get_overview_metrics(biz, window, use_cache=False)
+            serializable = {k: (str(v) if hasattr(v, 'quantize') else v) for k, v in overview.items()}
+            AnalyticsDailySnapshot.objects.update_or_create(
+                business=biz,
+                snapshot_date=window.start_date,
+                defaults={'metrics_data': serializable, 'computed_at': timezone.now()},
+            )
+            computed += 1
     return {'snapshots_computed': computed}
 
 

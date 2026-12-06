@@ -52,6 +52,17 @@ class Business(models.Model):
         db_index=True,
     )
     is_active = models.BooleanField(_('is active'), default=True, db_index=True)
+    schema_name = models.CharField(
+        _('database schema name'),
+        max_length=63,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text=_('Isolated PostgreSQL schema name provisioned when the business is approved.'),
+    )
+    schema_provisioned = models.BooleanField(_('schema provisioned'), default=False, db_index=True)
+    schema_provisioned_at = models.DateTimeField(_('schema provisioned at'), null=True, blank=True)
     created_at = models.DateTimeField(_('created at'), auto_now_add=True)
     updated_at = models.DateTimeField(_('updated at'), auto_now=True)
 
@@ -81,6 +92,14 @@ class Business(models.Model):
     @property
     def is_approved(self):
         return self.status == self.Status.APPROVED and self.is_active
+
+    def get_expected_schema_name(self) -> str:
+        """Return this business's immutable, PostgreSQL-safe schema name."""
+        if self.schema_name:
+            return self.schema_name
+        if not self.pk:
+            raise ValueError("Business must be saved before generating a schema name.")
+        return f"tenant_{self.pk}"
 
 
 class BusinessMembership(models.Model):

@@ -177,12 +177,14 @@ def recover_stalled_executions_task() -> int:
     Marks RUNNING executions that have not progressed as FAILED (crashed workers).
     Should run every 5 minutes via Celery beat.
     """
-    from apps.automation.models import AutomationSettings
-    # Use the global max timeout; default to 5 minutes
+    from apps.businesses.schema_manager import iter_provisioned_businesses
+
     timeout = 300
-    count = WorkflowExecutionEngine.recover_stalled_executions(timeout_seconds=timeout)
-    logger.info("recover_stalled_executions_task: recovered %d stalled executions.", count)
-    return count
+    total = 0
+    for _biz in iter_provisioned_businesses():
+        total += WorkflowExecutionEngine.recover_stalled_executions(timeout_seconds=timeout)
+    logger.info("recover_stalled_executions_task: recovered %d stalled executions.", total)
+    return total
 
 
 @shared_task
@@ -194,26 +196,27 @@ def recover_orphaned_schedules_task() -> int:
     Should run every 2 minutes via Celery beat.
     """
     from apps.automation.tasks import resume_workflow_schedule_task as resume_task
+    from apps.businesses.schema_manager import iter_provisioned_businesses
 
     now = timezone.now()
-    # Find schedules that should have fired but have no locked_at (never claimed)
-    orphaned = WorkflowSchedule.objects.filter(
-        status=WorkflowSchedule.Status.PENDING,
-        scheduled_for__lte=now,
-        locked_at__isnull=True,
-        retry_count__lt=3,
-    ).select_related('execution')[:50]
-
     re_queued = 0
-    for schedule in orphaned:
-        execution = schedule.execution
-        if execution and execution.status == WorkflowExecution.Status.WAITING:
-            try:
-                resume_task.apply_async(args=[schedule.pk])
-                re_queued += 1
-                logger.info("Re-queued orphaned schedule #%d.", schedule.pk)
-            except Exception as exc:
-                logger.error("Could not re-queue orphaned schedule #%d: %s", schedule.pk, exc)
+    for _biz in iter_provisioned_businesses():
+        orphaned = WorkflowSchedule.objects.filter(
+            status=WorkflowSchedule.Status.PENDING,
+            scheduled_for__lte=now,
+            locked_at__isnull=True,
+            retry_count__lt=3,
+        ).select_related('execution')[:50]
+
+        for schedule in orphaned:
+            execution = schedule.execution
+            if execution and execution.status == WorkflowExecution.Status.WAITING:
+                try:
+                    resume_task.apply_async(args=[schedule.pk])
+                    re_queued += 1
+                    logger.info("Re-queued orphaned schedule #%d.", schedule.pk)
+                except Exception as exc:
+                    logger.error("Could not re-queue orphaned schedule #%d: %s", schedule.pk, exc)
 
     return re_queued
 
@@ -227,27 +230,29 @@ def prune_execution_logs_task() -> int:
     Recommended: run once per day via Celery beat.
     """
     from apps.automation.models import AutomationSettings, WorkflowExecution
+    from apps.businesses.schema_manager import iter_provisioned_businesses
 
     total_deleted = 0
 
-    for settings_obj in AutomationSettings.objects.select_related('business').all():
-        retention_days = settings_obj.log_retention_days or 30
-        cutoff = timezone.now() - timezone.timedelta(days=retention_days)
-        deleted_count, _ = WorkflowExecution.objects.filter(
-            business=settings_obj.business,
-            status__in=[
-                WorkflowExecution.Status.COMPLETED,
-                WorkflowExecution.Status.CANCELLED,
-                WorkflowExecution.Status.FAILED,
-            ],
-            completed_at__lt=cutoff,
-        ).delete()
-        if deleted_count:
-            logger.info(
-                "Pruned %d execution logs for business #%s (retention: %d days).",
-                deleted_count, settings_obj.business_id, retention_days,
-            )
-        total_deleted += deleted_count
+    for _biz in iter_provisioned_businesses():
+        for settings_obj in AutomationSettings.objects.select_related('business').all():
+            retention_days = settings_obj.log_retention_days or 30
+            cutoff = timezone.now() - timezone.timedelta(days=retention_days)
+            deleted_count, _ = WorkflowExecution.objects.filter(
+                business=settings_obj.business,
+                status__in=[
+                    WorkflowExecution.Status.COMPLETED,
+                    WorkflowExecution.Status.CANCELLED,
+                    WorkflowExecution.Status.FAILED,
+                ],
+                completed_at__lt=cutoff,
+            ).delete()
+            if deleted_count:
+                logger.info(
+                    "Pruned %d execution logs for business #%s (retention: %d days).",
+                    deleted_count, settings_obj.business_id, retention_days,
+                )
+            total_deleted += deleted_count
 
     return total_deleted
 

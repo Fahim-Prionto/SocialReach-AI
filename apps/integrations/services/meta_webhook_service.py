@@ -89,7 +89,8 @@ class MetaWebhookService:
         for entry in entries:
             page_id = str(entry.get('id', ''))
             # Associate webhook event with channel connection if not yet set
-            if not webhook_event.channel_connection and page_id:
+            conn = webhook_event.channel_connection
+            if not conn and page_id:
                 conn = ChannelConnection.objects.filter(
                     channel_type=ChannelConnection.ChannelType.FACEBOOK,
                     external_account_id=page_id,
@@ -99,12 +100,16 @@ class MetaWebhookService:
                     webhook_event.business = conn.business
                     webhook_event.save(update_fields=['channel_connection', 'business'])
 
+            target_business = webhook_event.business or (conn.business if conn else None)
+            from apps.businesses.schema_manager import tenant_schema_context
+
             messaging_events = entry.get('messaging', [])
-            for msg_event in messaging_events:
-                try:
-                    MessengerService.process_inbound_messaging_event(msg_event, page_id)
-                except Exception as exc:
-                    logger.error("Error processing Facebook messaging event: %s", exc)
+            with tenant_schema_context(target_business):
+                for msg_event in messaging_events:
+                    try:
+                        MessengerService.process_inbound_messaging_event(msg_event, page_id)
+                    except Exception as exc:
+                        logger.error("Error processing Facebook messaging event: %s", exc)
 
     @classmethod
     def _process_instagram_event(cls, payload: dict[str, Any], webhook_event: WebhookEvent) -> None:
@@ -112,7 +117,8 @@ class MetaWebhookService:
         entries = payload.get('entry', [])
         for entry in entries:
             ig_account_id = str(entry.get('id', ''))
-            if not webhook_event.channel_connection and ig_account_id:
+            conn = webhook_event.channel_connection
+            if not conn and ig_account_id:
                 conn = ChannelConnection.objects.filter(
                     channel_type=ChannelConnection.ChannelType.INSTAGRAM,
                     external_account_id=ig_account_id,
@@ -122,9 +128,13 @@ class MetaWebhookService:
                     webhook_event.business = conn.business
                     webhook_event.save(update_fields=['channel_connection', 'business'])
 
+            target_business = webhook_event.business or (conn.business if conn else None)
+            from apps.businesses.schema_manager import tenant_schema_context
+
             messaging_events = entry.get('messaging', [])
-            for msg_event in messaging_events:
-                try:
-                    InstagramService.process_inbound_messaging_event(msg_event, ig_account_id)
-                except Exception as exc:
-                    logger.error("Error processing Instagram messaging event: %s", exc)
+            with tenant_schema_context(target_business):
+                for msg_event in messaging_events:
+                    try:
+                        InstagramService.process_inbound_messaging_event(msg_event, ig_account_id)
+                    except Exception as exc:
+                        logger.error("Error processing Instagram messaging event: %s", exc)

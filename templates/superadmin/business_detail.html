@@ -55,6 +55,20 @@
                     <label class="text-muted small fw-semibold">Registered Date</label>
                     <p class="mb-0">{{ business.created_at|date:"M d, Y H:i" }} UTC</p>
                 </div>
+                <div class="col-md-6">
+                    <label class="text-muted small fw-semibold">Isolated Database Schema</label>
+                    <p class="mb-0">
+                        {% if business.schema_name and schema_active %}
+                            <code>{{ business.schema_name }}</code>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">{{ schema_table_count }} tables</span>
+                        {% elif business.schema_name %}
+                            <code>{{ business.schema_name }}</code>
+                            <span class="badge bg-warning-subtle text-warning border ms-1">Pending Sync</span>
+                        {% else %}
+                            <span class="text-muted">Not provisioned yet (created on approval)</span>
+                        {% endif %}
+                    </p>
+                </div>
                 <div class="col-12">
                     <label class="text-muted small fw-semibold">Address</label>
                     <p class="mb-0">{{ business.address|default:"Not provided" }}</p>
@@ -183,6 +197,15 @@
                     </button>
                 </form>
                 {% endif %}
+
+                <hr class="my-2">
+                <form action="{% url 'superadmin_business_delete' pk=business.pk %}" method="post" onsubmit="return confirm('PERMANENT ACTION: Delete {{ business.name|escapejs }} and DROP its PostgreSQL schema {% if business.schema_name %}({{ business.schema_name|escapejs }}) {% endif %}including all tenant tables and data? This cannot be undone.');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger w-100 py-2 d-flex align-items-center justify-content-center gap-2">
+                        <i class="fa-solid fa-trash"></i>
+                        <span>Delete Business &amp; Schema</span>
+                    </button>
+                </form>
             </div>
         </div>
     </div>

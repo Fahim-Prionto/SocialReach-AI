@@ -108,6 +108,8 @@ def superadmin_businesses_view(request):
 @super_admin_required
 def superadmin_business_detail_view(request, pk):
     """Detail view for a single business."""
+    from apps.businesses.schema_manager import list_schema_tables, schema_exists
+
     business = get_object_or_404(Business.objects.select_related('owner'), pk=pk)
     memberships = (
         BusinessMembership.objects.filter(business=business)
@@ -115,9 +117,16 @@ def superadmin_business_detail_view(request, pk):
         .order_by('created_at')
     )
 
+    schema_name = business.schema_name or ''
+    schema_active = bool(schema_name and schema_exists(schema_name))
+    schema_tables = list_schema_tables(schema_name) if schema_active else []
+
     return render(request, 'superadmin/business_detail.html', {
         'business': business,
         'memberships': memberships,
+        'schema_active': schema_active,
+        'schema_tables': schema_tables,
+        'schema_table_count': len(schema_tables),
     })
 
 
@@ -125,6 +134,9 @@ def superadmin_business_detail_view(request, pk):
 @require_POST
 def superadmin_business_action_view(request, pk):
     """Apply an admin action (approve/reject/suspend/reactivate) to a business."""
+    from apps.businesses.schema_manager import provision_business_schema
+    from apps.superadmin.services import PlatformAuditService
+
     business = get_object_or_404(Business, pk=pk)
     action = request.POST.get('action', '').strip().lower()
 
@@ -139,10 +151,39 @@ def superadmin_business_action_view(request, pk):
         messages.warning(request, f'Unknown action: "{action}".')
         return redirect('superadmin_business_detail', pk=pk)
 
+    prev_status = business.status
+    prev_active = business.is_active
     new_status, new_is_active = ACTION_MAP[action]
     business.status = new_status
     business.is_active = new_is_active
     business.save(update_fields=['status', 'is_active', 'updated_at'])
+
+    provisioned_schema = None
+    if action in ('approve', 'reactivate'):
+        try:
+            provisioned_schema = provision_business_schema(business)
+        except Exception as exc:
+            messages.error(
+                request,
+                f'Business "{business.name}" status updated, but schema provisioning failed: {exc}',
+            )
+            return redirect('superadmin_business_detail', pk=pk)
+
+    PlatformAuditService.log(
+        actor=request.user,
+        action=f'BUSINESS_{action.upper()}D',
+        target_type='Business',
+        target_id=business.pk,
+        business=business,
+        previous_value={'status': prev_status, 'is_active': prev_active},
+        new_value={
+            'status': new_status,
+            'is_active': new_is_active,
+            'schema_name': business.schema_name,
+            'schema_provisioned': business.schema_provisioned,
+        },
+        ip_address=request.META.get('REMOTE_ADDR'),
+    )
 
     # Notify the business owner
     try:
@@ -152,11 +193,43 @@ def superadmin_business_action_view(request, pk):
         # Email failure must never break the admin workflow
         pass
 
-    messages.success(
-        request,
-        f'Business "{business.name}" has been {action}d successfully.',
-    )
+    if provisioned_schema:
+        messages.success(
+            request,
+            f'Business "{business.name}" has been {action}d and PostgreSQL schema "{provisioned_schema}" was created with all tenant tables.',
+        )
+    else:
+        messages.success(
+            request,
+            f'Business "{business.name}" has been {action}d successfully.',
+        )
     return redirect('superadmin_business_detail', pk=pk)
+
+
+@super_admin_required
+@require_POST
+def superadmin_business_delete_view(request, pk):
+    """Permanently delete a business and DROP its isolated PostgreSQL schema + all tables."""
+    from apps.businesses.schema_manager import delete_business_and_schema
+
+    business = get_object_or_404(Business, pk=pk)
+    reason = (request.POST.get('reason') or '').strip()
+
+    try:
+        result = delete_business_and_schema(
+            business,
+            admin_user=request.user,
+            reason=reason or 'Deleted by Super Admin',
+            ip_address=request.META.get('REMOTE_ADDR'),
+        )
+        messages.success(
+            request,
+            f'Business "{result["business_name"]}" and its PostgreSQL schema "{result["schema_name"]}" (with all tables and data) have been permanently deleted.',
+        )
+        return redirect('superadmin_businesses')
+    except Exception as exc:
+        messages.error(request, f'Failed to delete business "{business.name}": {exc}')
+        return redirect('superadmin_business_detail', pk=pk)
 
 
 @super_admin_required
@@ -164,56 +237,103 @@ def superadmin_ai_view(request):
     """
     Platform-wide Super Admin AI Intelligence Engine management & analytics view.
     Monitors usage, token volumes, costs, provider configurations, error rates,
-    and multi-tenant quota health across all businesses.
+    and multi-tenant quota health across all provisioned business schemas.
     """
-    total_requests = AIUsageLog.objects.count()
-    total_tokens = AIUsageLog.objects.aggregate(t=Sum('total_tokens'))['t'] or 0
-    prompt_tokens = AIUsageLog.objects.aggregate(p=Sum('prompt_tokens'))['p'] or 0
-    completion_tokens = AIUsageLog.objects.aggregate(c=Sum('completion_tokens'))['c'] or 0
-    total_cost_usd = AIUsageLog.objects.aggregate(cost=Sum('cost_usd'))['cost'] or Decimal('0.000000')
+    from types import SimpleNamespace
+    from apps.businesses.schema_manager import iter_provisioned_businesses
 
-    successful_requests = AIUsageLog.objects.filter(success=True).count()
-    failed_requests = AIUsageLog.objects.filter(success=False).count()
+    total_requests = 0
+    total_tokens = 0
+    prompt_tokens = 0
+    completion_tokens = 0
+    total_cost_usd = Decimal('0.000000')
+    successful_requests = 0
+    failed_requests = 0
+    handovers_active = 0
+    businesses_usage = []
+    model_stats_map: dict[tuple[str, str], dict] = {}
+    failed_logs = []
+
+    for biz in iter_provisioned_businesses():
+        try:
+            agg = AIUsageLog.objects.aggregate(
+                total_req=Count('id'),
+                total_tok=Sum('total_tokens'),
+                prompt_tok=Sum('prompt_tokens'),
+                comp_tok=Sum('completion_tokens'),
+                cost=Sum('cost_usd'),
+                succ=Count('id', filter=Q(success=True)),
+                fail=Count('id', filter=Q(success=False)),
+            )
+            req_cnt = agg['total_req'] or 0
+            tok_cnt = agg['total_tok'] or 0
+            cost_val = agg['cost'] or Decimal('0.000000')
+            fail_cnt = agg['fail'] or 0
+
+            total_requests += req_cnt
+            total_tokens += tok_cnt
+            prompt_tokens += agg['prompt_tok'] or 0
+            completion_tokens += agg['comp_tok'] or 0
+            total_cost_usd += cost_val
+            successful_requests += agg['succ'] or 0
+            failed_requests += fail_cnt
+            handovers_active += AIConversationState.objects.filter(
+                mode=AIConversationState.ControlMode.HANDOVER_REQUESTED
+            ).count()
+
+            if req_cnt > 0:
+                businesses_usage.append(
+                    SimpleNamespace(
+                        id=biz.id,
+                        name=biz.name,
+                        ai_requests=req_cnt,
+                        ai_tokens=tok_cnt,
+                        ai_cost=cost_val,
+                        ai_failures=fail_cnt,
+                    )
+                )
+
+            for ms in (
+                AIUsageLog.objects.values('provider', 'model')
+                .annotate(
+                    requests_count=Count('id'),
+                    tokens_total=Sum('total_tokens'),
+                    cost_total=Sum('cost_usd'),
+                    failed_count=Count('id', filter=Q(success=False)),
+                )
+            ):
+                key = (ms['provider'], ms['model'])
+                bucket = model_stats_map.setdefault(
+                    key,
+                    {
+                        'provider': ms['provider'],
+                        'model': ms['model'],
+                        'requests_count': 0,
+                        'tokens_total': 0,
+                        'cost_total': Decimal('0.000000'),
+                        'failed_count': 0,
+                    },
+                )
+                bucket['requests_count'] += ms['requests_count'] or 0
+                bucket['tokens_total'] += ms['tokens_total'] or 0
+                bucket['cost_total'] += ms['cost_total'] or Decimal('0.000000')
+                bucket['failed_count'] += ms['failed_count'] or 0
+
+            failed_logs.extend(
+                list(
+                    AIUsageLog.objects.filter(success=False)
+                    .select_related('business', 'conversation')
+                    .order_by('-created_at')[:10]
+                )
+            )
+        except Exception:
+            continue
+
     overall_success_rate = round((successful_requests / total_requests * 100), 1) if total_requests > 0 else 100.0
-
-    # Usage breakdown by business
-    businesses_usage = (
-        Business.objects
-        .annotate(
-            ai_requests=Count('ai_usage_logs'),
-            ai_tokens=Sum('ai_usage_logs__total_tokens'),
-            ai_cost=Sum('ai_usage_logs__cost_usd'),
-            ai_failures=Count('ai_usage_logs', filter=Q(ai_usage_logs__success=False)),
-        )
-        .filter(ai_requests__gt=0)
-        .order_by('-ai_tokens')
-    )
-
-    # Provider & model breakdown
-    model_stats = (
-        AIUsageLog.objects
-        .values('provider', 'model')
-        .annotate(
-            requests_count=Count('id'),
-            tokens_total=Sum('total_tokens'),
-            cost_total=Sum('cost_usd'),
-            failed_count=Count('id', filter=Q(success=False)),
-        )
-        .order_by('-requests_count')
-    )
-
-    # Failed AI requests log (last 25)
-    failed_logs = (
-        AIUsageLog.objects
-        .filter(success=False)
-        .select_related('business', 'conversation')
-        .order_by('-created_at')[:25]
-    )
-
-    # Handover overview
-    handovers_active = AIConversationState.objects.filter(
-        mode=AIConversationState.ControlMode.HANDOVER_REQUESTED
-    ).count()
+    businesses_usage.sort(key=lambda x: x.ai_tokens, reverse=True)
+    model_stats = sorted(model_stats_map.values(), key=lambda x: x['requests_count'], reverse=True)
+    failed_logs.sort(key=lambda x: x.created_at, reverse=True)
+    failed_logs = failed_logs[:25]
 
     from apps.superadmin.models import PlatformAIProvider
     ai_providers = list(PlatformAIProvider.objects.all())
@@ -265,7 +385,9 @@ def superadmin_ai_view(request):
 @super_admin_required
 def superadmin_kb_view(request):
     """Super Admin Knowledge Base & RAG Engine Governance Dashboard."""
+    from types import SimpleNamespace
     from django.db.models import Sum
+    from apps.businesses.schema_manager import iter_provisioned_businesses
     from apps.knowledge_base.models import (
         KnowledgeChunk,
         KnowledgeDocument,
@@ -278,40 +400,68 @@ def superadmin_kb_view(request):
 
     vector_engine_status = VectorStore.get_vector_engine_status()
 
-    total_sources = KnowledgeSource.objects.count()
-    total_chunks = KnowledgeChunk.objects.count()
-    total_documents = KnowledgeDocument.objects.count()
-    total_items = KnowledgeItem.objects.count()
-    total_jobs = KnowledgeIndexingJob.objects.count()
-    total_searches = KnowledgeSearchLog.objects.count()
-    businesses_with_kb = Business.objects.filter(knowledge_sources__isnull=False).distinct().count()
+    total_sources = 0
+    total_chunks = 0
+    total_documents = 0
+    total_items = 0
+    total_jobs = 0
+    total_searches = 0
+    businesses_with_kb = 0
+    job_completed = 0
+    job_failed = 0
+    job_processing = 0
+    storage_bytes = 0
+    total_tokens_used = 0
+    total_cost_acc = 0.0
+    recent_jobs = []
+    recent_searches = []
+    top_businesses = []
 
-    job_completed = KnowledgeIndexingJob.objects.filter(status=KnowledgeIndexingJob.Status.COMPLETED).count()
-    job_failed = KnowledgeIndexingJob.objects.filter(status=KnowledgeIndexingJob.Status.FAILED).count()
-    job_processing = KnowledgeIndexingJob.objects.filter(
-        status__in=[KnowledgeIndexingJob.Status.PROCESSING, KnowledgeIndexingJob.Status.QUEUED]
-    ).count()
+    for biz in iter_provisioned_businesses():
+        try:
+            src_cnt = KnowledgeSource.objects.count()
+            if src_cnt > 0:
+                businesses_with_kb += 1
+                top_businesses.append(SimpleNamespace(id=biz.id, name=biz.name, source_count=src_cnt))
+            total_sources += src_cnt
+            total_chunks += KnowledgeChunk.objects.count()
+            total_documents += KnowledgeDocument.objects.count()
+            total_items += KnowledgeItem.objects.count()
+            total_jobs += KnowledgeIndexingJob.objects.count()
+            total_searches += KnowledgeSearchLog.objects.count()
+
+            job_completed += KnowledgeIndexingJob.objects.filter(status=KnowledgeIndexingJob.Status.COMPLETED).count()
+            job_failed += KnowledgeIndexingJob.objects.filter(status=KnowledgeIndexingJob.Status.FAILED).count()
+            job_processing += KnowledgeIndexingJob.objects.filter(
+                status__in=[KnowledgeIndexingJob.Status.PROCESSING, KnowledgeIndexingJob.Status.QUEUED]
+            ).count()
+
+            storage_bytes += KnowledgeDocument.objects.aggregate(total=Sum('file_size_bytes'))['total'] or 0
+            job_agg = KnowledgeIndexingJob.objects.aggregate(
+                total_tokens=Sum('tokens_used'),
+                total_cost=Sum('cost_usd'),
+            )
+            total_tokens_used += job_agg['total_tokens'] or 0
+            total_cost_acc += float(job_agg['total_cost'] or 0.0)
+
+            recent_jobs.extend(
+                list(KnowledgeIndexingJob.objects.select_related('source', 'business').order_by('-created_at')[:10])
+            )
+            recent_searches.extend(
+                list(KnowledgeSearchLog.objects.select_related('business').order_by('-created_at')[:10])
+            )
+        except Exception:
+            continue
 
     job_success_rate = round((job_completed / total_jobs * 100), 1) if total_jobs > 0 else 100.0
-
-    # Aggregate storage and cost metrics
-    storage_bytes = KnowledgeDocument.objects.aggregate(total=Sum('file_size_bytes'))['total'] or 0
     storage_mb = round(storage_bytes / (1024 * 1024), 2)
-    job_aggregates = KnowledgeIndexingJob.objects.aggregate(
-        total_tokens=Sum('tokens_used'),
-        total_cost=Sum('cost_usd')
-    )
-    total_tokens_used = job_aggregates['total_tokens'] or 0
-    total_cost_usd = round(float(job_aggregates['total_cost'] or 0.0), 4)
-
-    recent_jobs = KnowledgeIndexingJob.objects.select_related('source', 'business').order_by('-created_at')[:15]
-    recent_searches = KnowledgeSearchLog.objects.select_related('business').order_by('-created_at')[:15]
-
-    top_businesses = (
-        Business.objects.annotate(source_count=Count('knowledge_sources'))
-        .filter(source_count__gt=0)
-        .order_by('-source_count')[:10]
-    )
+    total_cost_usd = round(total_cost_acc, 4)
+    recent_jobs.sort(key=lambda x: x.created_at, reverse=True)
+    recent_jobs = recent_jobs[:15]
+    recent_searches.sort(key=lambda x: x.created_at, reverse=True)
+    recent_searches = recent_searches[:15]
+    top_businesses.sort(key=lambda x: x.source_count, reverse=True)
+    top_businesses = top_businesses[:10]
 
     context = {
         'vector_engine_status': vector_engine_status,
@@ -340,31 +490,61 @@ def superadmin_kb_view(request):
 @super_admin_required
 def superadmin_automation_view(request):
     """Super Admin Cross-Tenant Automation Governance & Metrics."""
-    from apps.automation.models import Workflow, WorkflowExecution, WorkflowSchedule, AutomationSettings
-    from django.db.models import Count
+    from types import SimpleNamespace
+    from apps.automation.models import Workflow, WorkflowExecution
+    from apps.businesses.schema_manager import iter_provisioned_businesses
 
-    total_workflows = Workflow.objects.filter(is_template=False).count()
-    active_workflows = Workflow.objects.filter(is_template=False, status=Workflow.Status.ACTIVE).count()
-    paused_workflows = Workflow.objects.filter(is_template=False, status=Workflow.Status.PAUSED).count()
-    draft_workflows = Workflow.objects.filter(is_template=False, status=Workflow.Status.DRAFT).count()
-    template_workflows = Workflow.objects.filter(is_template=True).count()
+    total_workflows = 0
+    active_workflows = 0
+    paused_workflows = 0
+    draft_workflows = 0
+    template_workflows = 0
+    total_executions = 0
+    completed_executions = 0
+    failed_executions = 0
+    running_executions = 0
+    waiting_executions = 0
+    recent_executions = []
+    recent_failures = []
+    top_businesses = []
 
-    total_executions = WorkflowExecution.objects.count()
-    completed_executions = WorkflowExecution.objects.filter(status=WorkflowExecution.Status.COMPLETED).count()
-    failed_executions = WorkflowExecution.objects.filter(status=WorkflowExecution.Status.FAILED).count()
-    running_executions = WorkflowExecution.objects.filter(status=WorkflowExecution.Status.RUNNING).count()
-    waiting_executions = WorkflowExecution.objects.filter(status=WorkflowExecution.Status.WAITING).count()
+    for biz in iter_provisioned_businesses():
+        try:
+            wf_cnt = Workflow.objects.count()
+            if wf_cnt > 0:
+                top_businesses.append(SimpleNamespace(id=biz.id, name=biz.name, workflow_count=wf_cnt))
+            total_workflows += Workflow.objects.filter(is_template=False).count()
+            active_workflows += Workflow.objects.filter(is_template=False, status=Workflow.Status.ACTIVE).count()
+            paused_workflows += Workflow.objects.filter(is_template=False, status=Workflow.Status.PAUSED).count()
+            draft_workflows += Workflow.objects.filter(is_template=False, status=Workflow.Status.DRAFT).count()
+            template_workflows += Workflow.objects.filter(is_template=True).count()
+
+            total_executions += WorkflowExecution.objects.count()
+            completed_executions += WorkflowExecution.objects.filter(status=WorkflowExecution.Status.COMPLETED).count()
+            failed_executions += WorkflowExecution.objects.filter(status=WorkflowExecution.Status.FAILED).count()
+            running_executions += WorkflowExecution.objects.filter(status=WorkflowExecution.Status.RUNNING).count()
+            waiting_executions += WorkflowExecution.objects.filter(status=WorkflowExecution.Status.WAITING).count()
+
+            recent_executions.extend(
+                list(WorkflowExecution.objects.select_related('workflow', 'business').order_by('-started_at')[:10])
+            )
+            recent_failures.extend(
+                list(
+                    WorkflowExecution.objects.filter(status=WorkflowExecution.Status.FAILED)
+                    .select_related('workflow', 'business')
+                    .order_by('-started_at')[:10]
+                )
+            )
+        except Exception:
+            continue
 
     success_rate = round((completed_executions / total_executions * 100), 1) if total_executions > 0 else 100.0
-
-    recent_executions = WorkflowExecution.objects.select_related('workflow', 'business').order_by('-started_at')[:20]
-    recent_failures = WorkflowExecution.objects.filter(status=WorkflowExecution.Status.FAILED).select_related('workflow', 'business').order_by('-started_at')[:10]
-
-    top_businesses = (
-        Business.objects.annotate(workflow_count=Count('workflows'))
-        .filter(workflow_count__gt=0)
-        .order_by('-workflow_count')[:10]
-    )
+    recent_executions.sort(key=lambda x: x.started_at, reverse=True)
+    recent_executions = recent_executions[:20]
+    recent_failures.sort(key=lambda x: x.started_at, reverse=True)
+    recent_failures = recent_failures[:10]
+    top_businesses.sort(key=lambda x: x.workflow_count, reverse=True)
+    top_businesses = top_businesses[:10]
 
     context = {
         'total_workflows': total_workflows,
@@ -389,64 +569,70 @@ def superadmin_automation_view(request):
 @super_admin_required
 def superadmin_campaigns_view(request):
     """Super admin: cross-tenant campaign statistics and health monitoring."""
-    from apps.campaigns.models import Campaign, CampaignRecipient
-    from django.db.models import Count, Sum, Q
-    from django.utils import timezone
     import datetime
+    from django.db.models import Count, Sum
+    from django.utils import timezone
+    from apps.businesses.schema_manager import iter_provisioned_businesses
+    from apps.campaigns.models import Campaign, CampaignRecipient
 
     now = timezone.now()
     thirty_days_ago = now - datetime.timedelta(days=30)
 
-    # Cross-tenant stats
-    total_campaigns = Campaign.objects.count()
-    active_campaigns = Campaign.objects.filter(
-        status__in=['SCHEDULED', 'SENDING', 'PAUSED']
-    ).count()
-    completed_campaigns = Campaign.objects.filter(status='COMPLETED').count()
+    total_campaigns = 0
+    active_campaigns = 0
+    completed_campaigns = 0
+    pending_recipients = 0
+    failed_recipients = 0
+    active_businesses = 0
+    business_stats = []
+    channel_map: dict[str, dict] = {}
+    status_map: dict[str, dict] = {}
+    recent_campaigns = []
 
-    # Monthly volumes by business
-    business_stats = (
-        Campaign.objects.filter(created_at__gte=thirty_days_ago)
-        .values('business__name', 'business__id')
-        .annotate(
-            campaign_count=Count('id'),
-            total_sent=Sum('sent_count'),
-            total_failed=Sum('failed_count'),
-            total_delivered=Sum('delivered_count'),
-        )
-        .order_by('-campaign_count')[:20]
-    )
+    for biz in iter_provisioned_businesses():
+        try:
+            total_campaigns += Campaign.objects.count()
+            active_campaigns += Campaign.objects.filter(status__in=['SCHEDULED', 'SENDING', 'PAUSED']).count()
+            completed_campaigns += Campaign.objects.filter(status='COMPLETED').count()
 
-    # Channel breakdown
-    channel_stats = (
-        Campaign.objects.values('channel_type')
-        .annotate(count=Count('id'), total_sent=Sum('sent_count'))
-        .order_by('-count')
-    )
+            monthly_agg = Campaign.objects.filter(created_at__gte=thirty_days_ago).aggregate(
+                campaign_count=Count('id'),
+                total_sent=Sum('sent_count'),
+                total_failed=Sum('failed_count'),
+                total_delivered=Sum('delivered_count'),
+            )
+            if (monthly_agg['campaign_count'] or 0) > 0:
+                active_businesses += 1
+                business_stats.append({
+                    'business__name': biz.name,
+                    'business__id': biz.id,
+                    'campaign_count': monthly_agg['campaign_count'] or 0,
+                    'total_sent': monthly_agg['total_sent'] or 0,
+                    'total_failed': monthly_agg['total_failed'] or 0,
+                    'total_delivered': monthly_agg['total_delivered'] or 0,
+                })
 
-    # Status breakdown
-    status_stats = (
-        Campaign.objects.values('status')
-        .annotate(count=Count('id'))
-        .order_by('-count')
-    )
+            for cs in Campaign.objects.values('channel_type').annotate(count=Count('id'), total_sent=Sum('sent_count')):
+                b = channel_map.setdefault(cs['channel_type'], {'channel_type': cs['channel_type'], 'count': 0, 'total_sent': 0})
+                b['count'] += cs['count'] or 0
+                b['total_sent'] += cs['total_sent'] or 0
 
-    # Recent campaigns (last 10)
-    recent_campaigns = (
-        Campaign.objects.select_related('business').order_by('-created_at')[:10]
-    )
+            for ss in Campaign.objects.values('status').annotate(count=Count('id')):
+                b = status_map.setdefault(ss['status'], {'status': ss['status'], 'count': 0})
+                b['count'] += ss['count'] or 0
 
-    # Queue health: pending / failed recipients
-    pending_recipients = CampaignRecipient.objects.filter(status='PENDING').count()
-    failed_recipients = CampaignRecipient.objects.filter(status='FAILED').count()
+            recent_campaigns.extend(list(Campaign.objects.select_related('business').order_by('-created_at')[:10]))
+            pending_recipients += CampaignRecipient.objects.filter(status='PENDING').count()
+            failed_recipients += CampaignRecipient.objects.filter(status='FAILED').count()
+        except Exception:
+            continue
 
-    # Businesses with campaigns this month
-    active_businesses = (
-        Campaign.objects.filter(created_at__gte=thirty_days_ago)
-        .values('business')
-        .distinct()
-        .count()
-    )
+    business_stats.sort(key=lambda x: x['campaign_count'], reverse=True)
+    business_stats = business_stats[:20]
+    channel_stats = sorted(channel_map.values(), key=lambda x: x['count'], reverse=True)
+    status_stats = sorted(status_map.values(), key=lambda x: x['count'], reverse=True)
+    recent_campaigns.sort(key=lambda x: x.created_at, reverse=True)
+    recent_campaigns = recent_campaigns[:10]
 
     context = {
         'total_campaigns': total_campaigns,
@@ -467,9 +653,10 @@ def superadmin_campaigns_view(request):
 @super_admin_required
 def superadmin_content_studio_view(request):
     """Super admin: cross-tenant Content Studio publishing health, queue, and suspension controls."""
+    from types import SimpleNamespace
     from django.db.models import Count, Q
     from django.utils import timezone
-    from apps.businesses.models import Business
+    from apps.businesses.schema_manager import iter_provisioned_businesses
     from apps.content_studio.models import (
         ContentStudioSettings,
         SocialPost,
@@ -477,63 +664,91 @@ def superadmin_content_studio_view(request):
         SocialPostTarget,
     )
 
-    total_posts = SocialPost.objects.count()
-    scheduled_count = SocialPost.objects.filter(status=SocialPost.Status.SCHEDULED).count()
-    published_count = SocialPost.objects.filter(
-        status__in=[SocialPost.Status.PUBLISHED, SocialPost.Status.PARTIALLY_PUBLISHED]
-    ).count()
-    failed_targets = SocialPostTarget.objects.filter(status=SocialPostTarget.TargetStatus.FAILED).count()
-    unknown_targets = SocialPostTarget.objects.filter(
-        status=SocialPostTarget.TargetStatus.PUBLISHING,
-        dispatch_outcome=SocialPostTarget.DispatchOutcome.UNKNOWN,
-    ).count()
-    stalled_targets = SocialPostTarget.objects.filter(
-        status=SocialPostTarget.TargetStatus.PUBLISHING,
-        lease_expires_at__lt=timezone.now(),
-    ).exclude(dispatch_outcome=SocialPostTarget.DispatchOutcome.UNKNOWN).count()
+    total_posts = 0
+    scheduled_count = 0
+    published_count = 0
+    failed_targets = 0
+    unknown_targets = 0
+    stalled_targets = 0
+    platform_map: dict[str, dict] = {}
+    businesses = []
+    recent_events = []
+    now = timezone.now()
 
-    platform_stats = (
-        SocialPostTarget.objects.values('platform')
-        .annotate(
-            total=Count('id'),
-            published=Count('id', filter=Q(status=SocialPostTarget.TargetStatus.PUBLISHED)),
-            failed=Count('id', filter=Q(status=SocialPostTarget.TargetStatus.FAILED)),
-            scheduled=Count('id', filter=Q(status=SocialPostTarget.TargetStatus.SCHEDULED)),
-        )
-        .order_by('-total')
-    )
+    for biz in iter_provisioned_businesses():
+        try:
+            biz_posts = SocialPost.objects.count()
+            biz_published = SocialPost.objects.filter(
+                status__in=[SocialPost.Status.PUBLISHED, SocialPost.Status.PARTIALLY_PUBLISHED]
+            ).count()
+            biz_failed_targets = SocialPostTarget.objects.filter(status=SocialPostTarget.TargetStatus.FAILED).count()
 
-    businesses = (
-        Business.objects.annotate(
-            total_social_posts=Count('social_posts', distinct=True),
-            published_social_posts=Count(
-                'social_posts',
-                filter=Q(social_posts__status__in=[SocialPost.Status.PUBLISHED, SocialPost.Status.PARTIALLY_PUBLISHED]),
-                distinct=True,
-            ),
-            failed_social_targets=Count(
-                'social_post_targets',
-                filter=Q(social_post_targets__status=SocialPostTarget.TargetStatus.FAILED),
-                distinct=True,
-            ),
-        )
-        .select_related('content_studio_settings')
-        .order_by('-total_social_posts', 'name')[:30]
-    )
+            total_posts += biz_posts
+            scheduled_count += SocialPost.objects.filter(status=SocialPost.Status.SCHEDULED).count()
+            published_count += biz_published
+            failed_targets += biz_failed_targets
+            unknown_targets += SocialPostTarget.objects.filter(
+                status=SocialPostTarget.TargetStatus.PUBLISHING,
+                dispatch_outcome=SocialPostTarget.DispatchOutcome.UNKNOWN,
+            ).count()
+            stalled_targets += SocialPostTarget.objects.filter(
+                status=SocialPostTarget.TargetStatus.PUBLISHING,
+                lease_expires_at__lt=now,
+            ).exclude(dispatch_outcome=SocialPostTarget.DispatchOutcome.UNKNOWN).count()
 
-    recent_events = (
-        SocialPostEvent.objects.filter(
-            event_type__in=[
-                SocialPostEvent.EventType.FAILED,
-                SocialPostEvent.EventType.UNKNOWN_OUTCOME,
-                SocialPostEvent.EventType.RECOVERY,
-                SocialPostEvent.EventType.SUPERADMIN_SUSPENDED,
-                SocialPostEvent.EventType.SUPERADMIN_RESTORED,
-            ]
-        )
-        .select_related('business', 'post', 'actor')
-        .order_by('-timestamp')[:15]
-    )
+            for ps in (
+                SocialPostTarget.objects.values('platform')
+                .annotate(
+                    total=Count('id'),
+                    published=Count('id', filter=Q(status=SocialPostTarget.TargetStatus.PUBLISHED)),
+                    failed=Count('id', filter=Q(status=SocialPostTarget.TargetStatus.FAILED)),
+                    scheduled=Count('id', filter=Q(status=SocialPostTarget.TargetStatus.SCHEDULED)),
+                )
+            ):
+                b = platform_map.setdefault(
+                    ps['platform'],
+                    {'platform': ps['platform'], 'total': 0, 'published': 0, 'failed': 0, 'scheduled': 0},
+                )
+                b['total'] += ps['total'] or 0
+                b['published'] += ps['published'] or 0
+                b['failed'] += ps['failed'] or 0
+                b['scheduled'] += ps['scheduled'] or 0
+
+            studio_settings = ContentStudioSettings.objects.filter(business=biz).first()
+            businesses.append(
+                SimpleNamespace(
+                    id=biz.id,
+                    name=biz.name,
+                    total_social_posts=biz_posts,
+                    published_social_posts=biz_published,
+                    failed_social_targets=biz_failed_targets,
+                    content_studio_settings=studio_settings,
+                )
+            )
+
+            recent_events.extend(
+                list(
+                    SocialPostEvent.objects.filter(
+                        event_type__in=[
+                            SocialPostEvent.EventType.FAILED,
+                            SocialPostEvent.EventType.UNKNOWN_OUTCOME,
+                            SocialPostEvent.EventType.RECOVERY,
+                            SocialPostEvent.EventType.SUPERADMIN_SUSPENDED,
+                            SocialPostEvent.EventType.SUPERADMIN_RESTORED,
+                        ]
+                    )
+                    .select_related('business', 'post', 'actor')
+                    .order_by('-timestamp')[:10]
+                )
+            )
+        except Exception:
+            continue
+
+    platform_stats = sorted(platform_map.values(), key=lambda x: x['total'], reverse=True)
+    businesses.sort(key=lambda x: (-x.total_social_posts, x.name))
+    businesses = businesses[:30]
+    recent_events.sort(key=lambda x: x.timestamp, reverse=True)
+    recent_events = recent_events[:15]
 
     return render(
         request,
@@ -558,41 +773,44 @@ def superadmin_content_studio_suspend_toggle(request, business_id: int):
     """Toggle emergency social publishing suspension for a specific tenant business."""
     from django.utils import timezone
     from apps.businesses.models import Business
+    from apps.businesses.schema_manager import tenant_schema_context
     from apps.content_studio.models import ContentStudioSettings, SocialPostEvent
 
     if request.method != 'POST':
         return redirect('superadmin_content_studio')
 
     biz = get_object_or_404(Business, pk=business_id)
-    studio_settings = ContentStudioSettings.for_business(biz)
     reason = (request.POST.get('reason') or '').strip()
 
-    if studio_settings.is_publishing_suspended:
-        studio_settings.is_publishing_suspended = False
-        studio_settings.suspension_reason = ''
-        studio_settings.suspended_by = None
-        studio_settings.suspended_at = None
-        studio_settings.save()
-        SocialPostEvent.objects.create(
-            business=biz,
-            actor=request.user,
-            event_type=SocialPostEvent.EventType.SUPERADMIN_RESTORED,
-            details={'reason': reason or 'Restored by Super Admin'},
-        )
-        messages.success(request, f"Restored Content Studio publishing for {biz.name}.")
-    else:
-        studio_settings.is_publishing_suspended = True
-        studio_settings.suspension_reason = reason or 'Suspended by Super Admin due to policy/API review.'
-        studio_settings.suspended_by = request.user
-        studio_settings.suspended_at = timezone.now()
-        studio_settings.save()
-        SocialPostEvent.objects.create(
-            business=biz,
-            actor=request.user,
-            event_type=SocialPostEvent.EventType.SUPERADMIN_SUSPENDED,
-            details={'reason': studio_settings.suspension_reason},
-        )
-        messages.warning(request, f"Suspended Content Studio publishing for {biz.name}.")
+    with tenant_schema_context(biz):
+        studio_settings = ContentStudioSettings.for_business(biz)
+
+        if studio_settings.is_publishing_suspended:
+            studio_settings.is_publishing_suspended = False
+            studio_settings.suspension_reason = ''
+            studio_settings.suspended_by = None
+            studio_settings.suspended_at = None
+            studio_settings.save()
+            SocialPostEvent.objects.create(
+                business=biz,
+                actor=request.user,
+                event_type=SocialPostEvent.EventType.SUPERADMIN_RESTORED,
+                details={'reason': reason or 'Restored by Super Admin'},
+            )
+            messages.success(request, f"Restored Content Studio publishing for {biz.name}.")
+        else:
+            studio_settings.is_publishing_suspended = True
+            studio_settings.suspension_reason = reason or 'Suspended by Super Admin due to policy/API review.'
+            studio_settings.suspended_by = request.user
+            studio_settings.suspended_at = timezone.now()
+            studio_settings.save()
+            SocialPostEvent.objects.create(
+                business=biz,
+                actor=request.user,
+                event_type=SocialPostEvent.EventType.SUPERADMIN_SUSPENDED,
+                details={'reason': studio_settings.suspension_reason},
+            )
+            messages.warning(request, f"Suspended Content Studio publishing for {biz.name}.")
 
     return redirect('superadmin_content_studio')
 
