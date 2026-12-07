@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import re
 import shutil
+import zlib
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -255,34 +256,91 @@ def list_schema_tables(schema_name: str) -> list[str]:
         return [row[0] for row in cursor.fetchall()]
 
 
+def _schema_advisory_lock_id(schema_name: str) -> int:
+    """Return a deterministic positive 31-bit integer lock key for a schema name."""
+    return zlib.crc32(schema_name.encode('utf-8')) & 0x7FFFFFFF
+
+
+@contextmanager
+def _postgresql_schema_lock(schema_name: str) -> Iterator[None]:
+    """Serialize concurrent schema provisioning/migration on the same tenant schema."""
+    if connection.vendor != 'postgresql':
+        yield
+        return
+
+    lock_id = _schema_advisory_lock_id(schema_name)
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_advisory_lock(%s)', [lock_id])
+    try:
+        yield
+    finally:
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT pg_advisory_unlock(%s)', [lock_id])
+        except Exception:
+            logger.exception("Failed to release advisory lock for schema '%s'", schema_name)
+
+
+def _run_tenant_migrations(schema_name: str) -> None:
+    """Ensure migration table exists and execute all pending tenant migrations."""
+    if connection.vendor == 'postgresql':
+        with tenant_schema_context('public'):
+            _ensure_tenant_migration_table(schema_name)
+
+    prev_schema = _active_schema.get()
+    schema_token = _active_schema.set(schema_name)
+    mode_token = _migration_mode.set('tenant')
+    try:
+        set_connection_search_path(schema_name)
+        call_command('migrate', verbosity=0, interactive=False)
+    finally:
+        _migration_mode.reset(mode_token)
+        _active_schema.reset(schema_token)
+        set_connection_search_path(prev_schema)
+
+
 def provision_business_schema(business) -> str:
     """
     Create an isolated PostgreSQL schema for ``business`` (if missing) and
     automatically run all tenant app migrations to provision its tables.
-    Idempotent and safe to re-run when new tenant migrations are added.
+    Serialized per-schema via PostgreSQL advisory locks and self-heals if a
+    previous interrupted provisioning left partial tables behind.
     """
     if not business or not business.pk:
         raise ValueError("Cannot provision schema for an unsaved Business.")
 
+    was_already_provisioned = bool(getattr(business, 'schema_provisioned', False))
     schema_name = validate_schema_name(business.get_expected_schema_name())
     if business.schema_name != schema_name:
         business.schema_name = schema_name
         business.save(update_fields=['schema_name', 'updated_at'])
 
-    if connection.vendor == 'postgresql':
-        with tenant_schema_context('public'):
-            _ensure_tenant_migration_table(schema_name)
-
-        prev_schema = _active_schema.get()
-        schema_token = _active_schema.set(schema_name)
-        mode_token = _migration_mode.set('tenant')
+    with _postgresql_schema_lock(schema_name):
+        business.refresh_from_db(fields=['schema_provisioned', 'schema_provisioned_at', 'schema_name'])
+        was_already_provisioned = bool(getattr(business, 'schema_provisioned', False))
         try:
-            set_connection_search_path(schema_name)
-            call_command('migrate', verbosity=0, interactive=False)
-        finally:
-            _migration_mode.reset(mode_token)
-            _active_schema.reset(schema_token)
-            set_connection_search_path(prev_schema)
+            _run_tenant_migrations(schema_name)
+        except Exception as exc:
+            err_lower = str(exc).lower()
+            is_partial_collision = any(
+                hint in err_lower
+                for hint in ('pg_type_typname_nsp_index', 'already exists', 'duplicatetable')
+            )
+            if (
+                connection.vendor == 'postgresql'
+                and not was_already_provisioned
+                and is_partial_collision
+                and not connection.in_atomic_block
+            ):
+                logger.warning(
+                    "Detected incomplete/colliding unprovisioned schema '%s' (%s); dropping and re-provisioning cleanly.",
+                    schema_name,
+                    exc,
+                )
+                drop_business_schema(schema_name)
+                _run_tenant_migrations(schema_name)
+            else:
+                raise
 
     now = timezone.now()
     with tenant_schema_context('public'):

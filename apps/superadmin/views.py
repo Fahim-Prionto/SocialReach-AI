@@ -140,6 +140,26 @@ def superadmin_business_action_view(request, pk):
     business = get_object_or_404(Business, pk=pk)
     action = request.POST.get('action', '').strip().lower()
 
+    if action == 'repair_schema':
+        try:
+            provisioned_schema = provision_business_schema(business)
+            PlatformAuditService.log(
+                actor=request.user,
+                action='BUSINESS_SCHEMA_REPAIRED',
+                target_type='Business',
+                target_id=business.pk,
+                business=business,
+                new_value={'schema_name': provisioned_schema, 'schema_provisioned': True},
+                ip_address=request.META.get('REMOTE_ADDR'),
+            )
+            messages.success(
+                request,
+                f'PostgreSQL schema "{provisioned_schema}" for "{business.name}" was synced cleanly with all tenant tables.',
+            )
+        except Exception as exc:
+            messages.error(request, f'Schema provisioning failed for "{business.name}": {exc}')
+        return redirect('superadmin_business_detail', pk=pk)
+
     ACTION_MAP = {
         'approve':     (Business.Status.APPROVED,   True),
         'reactivate':  (Business.Status.APPROVED,   True),

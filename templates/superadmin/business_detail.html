@@ -58,9 +58,12 @@
                 <div class="col-md-6">
                     <label class="text-muted small fw-semibold">Isolated Database Schema</label>
                     <p class="mb-0">
-                        {% if business.schema_name and schema_active %}
+                        {% if business.schema_name and business.schema_provisioned and schema_active %}
                             <code>{{ business.schema_name }}</code>
                             <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">{{ schema_table_count }} tables</span>
+                        {% elif business.schema_name and schema_active %}
+                            <code>{{ business.schema_name }}</code>
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-1">Incomplete ({{ schema_table_count }} tables)</span>
                         {% elif business.schema_name %}
                             <code>{{ business.schema_name }}</code>
                             <span class="badge bg-warning-subtle text-warning border ms-1">Pending Sync</span>
@@ -154,8 +157,19 @@
             <p class="small text-muted mb-3">All state transitions notify the business owner automatically via email.</p>
 
             <div class="d-flex flex-column gap-2">
+                {% if business.status == 'APPROVED' and not business.schema_provisioned %}
+                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post" onsubmit="var b=this.querySelector('button'); if(b){b.disabled=true; b.innerText='Provisioning Schema...';}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="repair_schema">
+                    <button type="submit" class="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2">
+                        <i class="fa-solid fa-database"></i>
+                        <span>Complete / Repair Schema</span>
+                    </button>
+                </form>
+                {% endif %}
+
                 {% if business.status != 'APPROVED' %}
-                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post">
+                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post" onsubmit="var b=this.querySelector('button'); if(b){b.disabled=true; b.innerText='Approving & Provisioning...';}">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="approve">
                     <button type="submit" class="btn btn-success w-100 py-2 d-flex align-items-center justify-content-center gap-2">
@@ -177,7 +191,7 @@
                 {% endif %}
 
                 {% if business.status == 'SUSPENDED' %}
-                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post">
+                <form action="{% url 'superadmin_business_action' pk=business.pk %}" method="post" onsubmit="var b=this.querySelector('button'); if(b){b.disabled=true; b.innerText='Reactivating & Syncing...';}">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="reactivate">
                     <button type="submit" class="btn btn-info w-100 py-2 d-flex align-items-center justify-content-center gap-2 text-white">
