@@ -55,17 +55,26 @@ def public_pricing_view(request):
 
 
 def privacy_policy_view(request):
-    """Public Privacy Policy & Meta Data Deletion instructions page."""
+    """Public Privacy Policy & Meta User Data Deletion instructions page."""
     from apps.superadmin.models import PlatformSettings
 
-    return render(request, "public/privacy_policy.html", {"ps": PlatformSettings.get_solo()})
+    ps = PlatformSettings.get_solo()
+    return render(
+        request,
+        "public/privacy_policy.html",
+        {
+            "ps": ps,
+            "focus_data_deletion": request.path.rstrip("/").endswith("data-deletion"),
+        },
+    )
 
 
 def terms_of_service_view(request):
     """Public Terms of Service page."""
     from apps.superadmin.models import PlatformSettings
 
-    return render(request, "public/terms_of_service.html", {"ps": PlatformSettings.get_solo()})
+    ps = PlatformSettings.get_solo()
+    return render(request, "public/terms_of_service.html", {"ps": ps})
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    .sr-legal-nav {
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .sr-legal-hero {
+        background: linear-gradient(180deg, #f8faff 0%, #ffffff 100%);
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .sr-legal-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #ffffff;
+    }
+    .sr-legal-card h5 {
+        font-weight: 700;
+        color: #0f172a;
+        margin-top: 1.5rem;
+        margin-bottom: 0.65rem;
+    }
+    .sr-legal-card h5:first-child {
+        margin-top: 0;
+    }
+    .sr-legal-card p, .sr-legal-card li {
+        color: #475569;
+        line-height: 1.7;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<nav class="navbar navbar-expand-md sticky-top sr-legal-nav py-3">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="{% url 'home' %}">
+            <span class="rounded-3 d-inline-flex align-items-center justify-content-center text-white" style="width: 34px; height: 34px; background: linear-gradient(135deg, #4f46e5, #7c3aed);">
+                <i class="fa-solid fa-bolt-lightning"></i>
+            </span>
+            <span>{{ ps.platform_name|default:"SocialReach AI" }}</span>
+        </a>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <a href="{% url 'privacy_policy' %}" class="btn btn-sm {% block nav_privacy_cls %}btn-outline-secondary{% endblock %}">Privacy &amp; Data Deletion</a>
+            <a href="{% url 'terms_of_service' %}" class="btn btn-sm {% block nav_terms_cls %}btn-outline-secondary{% endblock %}">Terms of Service</a>
+            <a href="{% url 'home' %}" class="btn btn-sm btn-primary">Home</a>
+        </div>
+    </div>
+</nav>
+
+<section class="sr-legal-hero py-5">
+    <div class="container" style="max-width: 900px;">
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-2">{% block legal_badge %}Legal &amp; Compliance{% endblock %}</span>
+        <h1 class="fw-bold mb-2">{% block legal_heading %}{% endblock %}</h1>
+        <p class="text-muted mb-0">{% block legal_subheading %}{% endblock %}</p>
+    </div>
+</section>
+
+<section class="py-5" style="background: #f8fafc;">
+    <div class="container" style="max-width: 900px;">
+        <div class="sr-legal-card shadow-sm p-4 p-md-5">
+            {% block legal_body %}{% endblock %}
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 text-white" style="background: #0f172a;">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <div>&copy; {{ ps.platform_name|default:"SocialReach AI" }} &mdash; Multi-Tenant AI Engagement &amp; Growth SaaS</div>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <a href="{% url 'privacy_policy' %}" class="text-white-50 text-decoration-none">Privacy Policy</a>
+            <a href="{% url 'data_deletion' %}" class="text-white-50 text-decoration-none">Data Deletion</a>
+            <a href="{% url 'terms_of_service' %}" class="text-white-50 text-decoration-none">Terms of Service</a>
+            {% if ps.support_email %}<span class="text-white-50">Support: {{ ps.support_email }}</span>{% endif %}
+        </div>
+    </div>
+</footer>
+{% endblock %}
