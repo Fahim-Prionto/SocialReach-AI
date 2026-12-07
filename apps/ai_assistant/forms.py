@@ -31,7 +31,7 @@ class BusinessAISettingsForm(forms.ModelForm):
         label='Custom OpenAI API Key (Optional)',
         required=False,
         help_text='Leave blank to use platform default key. Encrypted at rest.',
-        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'sk-proj-...'}),
+        widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'Leave blank to use platform AI pool', 'autocomplete': 'new-password', 'data-lpignore': 'true'}),
     )
 
     class Meta:
@@ -65,7 +65,7 @@ class BusinessAISettingsForm(forms.ModelForm):
             'custom_tone_instruction': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Warm, empathetic, cheerful with emojis'}),
             'response_length': forms.Select(attrs={'class': 'form-select'}),
             'confidence_threshold': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.05', 'min': '0.1', 'max': '1.0'}),
-            'model_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'gpt-4o-mini'}),
+            'model_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'gpt-4o-mini', 'autocomplete': 'off', 'data-lpignore': 'true'}),
             'welcome_message': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
             'fallback_response': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
             'business_instructions': forms.Textarea(attrs={'class': 'form-control', 'rows': 6, 'placeholder': 'Paste product catalogs, FAQs, pricing rules, operating hours, delivery policies...'}),
