@@ -1,7 +1,7 @@
 from decimal import Decimal
 from django.conf import settings
 from django.contrib import messages
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Avg, Count, Max, Q, Sum
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_POST
 
@@ -962,286 +962,69 @@ def superadmin_reports_export_view(request):
 @super_admin_required
 @require_POST
 def superadmin_ai_provider_create_view(request):
+    from apps.ai_assistant.providers.platform_router import (
+        DEFAULT_BASE_URLS,
+        DEFAULT_MODELS,
+        PROVIDER_LABELS,
+        PlatformAIHealthService,
+        detect_provider_from_key,
+    )
     from apps.superadmin.models import PlatformAIProvider
     from apps.superadmin.services import PlatformAuditService
 
-    name = request.POST.get('name', '').strip()
     raw_key = request.POST.get('api_key', '').strip()
-    model_name = request.POST.get('model_name', 'gpt-4o-mini').strip() or 'gpt-4o-mini'
-    if not name or not raw_key:
-        messages.error(request, "Provider label and API key are required.")
+    if not raw_key:
+        messages.error(request, "API key is required.")
         return redirect('superadmin_ai_analytics')
 
-    limit_raw = request.POST.get('token_limit', '').strip()
-    token_limit = int(limit_raw) if limit_raw.isdigit() and int(limit_raw) > 0 else None
-    priority_raw = request.POST.get('priority', '1').strip()
-    priority = int(priority_raw) if priority_raw.isdigit() and int(priority_raw) > 0 else 1
+    detected = detect_provider_from_key(raw_key)
+    valid_providers = dict(PlatformAIProvider.ProviderType.choices)
+    submitted_provider = request.POST.get('provider', '').strip().upper()
 
-    entry = PlatformAIProvider(
-        name=name[:120],
-        provider=request.POST.get('provider', PlatformAIProvider.ProviderType.OPENAI),
-        model_name=model_name[:120],
-        base_url=request.POST.get('base_url', '').strip(),
-        priority=priority,
-        token_limit=token_limit,
-        created_by=request.user,
-    )
-    entry.set_api_key(raw_key)
-    entry.save()
-
-    PlatformAuditService.log(
-        actor=request.user,
-        action='PLATFORM_AI_PROVIDER_CREATED',
-        target_type='PlatformAIProvider',
-        target_id=entry.id,
-        new_value={'name': entry.name, 'provider': entry.provider, 'model': entry.model_name, 'priority': entry.priority},
-        ip_address=request.META.get('REMOTE_ADDR'),
-    )
-    messages.success(request, f"Added AI provider '{entry.name}' ({entry.model_name}).")
-    return redirect('superadmin_ai_analytics')
-
-
-@super_admin_required
-@require_POST
-def superadmin_ai_provider_action_view(request, provider_id: int):
-    from apps.ai_assistant.providers.platform_router import PlatformAIHealthService
-    from apps.superadmin.models import PlatformAIProvider
-    from apps.superadmin.services import PlatformAuditService
-
-    entry = get_object_or_404(PlatformAIProvider, pk=provider_id)
-    action = request.POST.get('action', '').upper()
-
-    if action == 'CHECK_HEALTH':
-        ok, msg = PlatformAIHealthService.check_provider_health(entry)
-        if ok:
-            messages.success(request, f"{entry.name}: {msg}")
-        else:
-            messages.warning(request, f"{entry.name} health check failed: {msg}")
-    elif action == 'TOGGLE_ACTIVE':
-        entry.is_active = not entry.is_active
-        entry.save(update_fields=['is_active', 'updated_at'])
-        messages.info(request, f"{entry.name} is now {'active' if entry.is_active else 'paused'}.")
-    elif action == 'RESET_USAGE':
-        entry.tokens_used = 0
-        entry.consecutive_failures = 0
-        entry.last_error = ''
-        entry.health_status = PlatformAIProvider.HealthStatus.UNCHECKED
-        entry.save(update_fields=['tokens_used', 'consecutive_failures', 'last_error', 'health_status', 'updated_at'])
-        messages.success(request, f"Reset token counter and health status for {entry.name}.")
-    elif action == 'DELETE':
-        PlatformAuditService.log(
-            actor=request.user,
-            action='PLATFORM_AI_PROVIDER_DELETED',
-            target_type='PlatformAIProvider',
-            target_id=entry.id,
-            previous_value={'name': entry.name, 'model': entry.model_name},
-            ip_address=request.META.get('REMOTE_ADDR'),
-        )
-        entry.delete()
-        messages.success(request, "Removed AI provider from pool.")
-    return redirect('superadmin_ai_analytics')
-
-    biz = get_object_or_404(Business, pk=business_id)
-    studio_settings = ContentStudioSettings.for_business(biz)
-    reason = (request.POST.get('reason') or '').strip()
-
-    if studio_settings.is_publishing_suspended:
-        studio_settings.is_publishing_suspended = False
-        studio_settings.suspension_reason = ''
-        studio_settings.suspended_by = None
-        studio_settings.suspended_at = None
-        studio_settings.save()
-        SocialPostEvent.objects.create(
-            business=biz,
-            actor=request.user,
-            event_type=SocialPostEvent.EventType.SUPERADMIN_RESTORED,
-            details={'reason': reason or 'Restored by Super Admin'},
-        )
-        messages.success(request, f"Restored Content Studio publishing for {biz.name}.")
+    if not submitted_provider or submitted_provider == 'AUTO' or submitted_provider not in valid_providers:
+        provider = detected['provider']
+        auto_detected_provider = True
     else:
-        studio_settings.is_publishing_suspended = True
-        studio_settings.suspension_reason = reason or 'Suspended by Super Admin due to policy/API review.'
-        studio_settings.suspended_by = request.user
-        studio_settings.suspended_at = timezone.now()
-        studio_settings.save()
-        SocialPostEvent.objects.create(
-            business=biz,
-            actor=request.user,
-            event_type=SocialPostEvent.EventType.SUPERADMIN_SUSPENDED,
-            details={'reason': studio_settings.suspension_reason},
+        provider = submitted_provider
+        auto_detected_provider = False
+
+    # Model IDs never contain whitespace; discard browser autofill labels (e.g. "Gemini API Key").
+    raw_model = request.POST.get('model_name', '').strip()
+    if not raw_model or ' ' in raw_model:
+        model_name = (
+            detected['model_name']
+            if auto_detected_provider or provider == detected['provider']
+            else DEFAULT_MODELS.get(provider, 'gpt-4o-mini')
         )
-        messages.warning(request, f"Suspended Content Studio publishing for {biz.name}.")
+    else:
+        model_name = raw_model
 
-    return redirect('superadmin_content_studio')
-
-
-@super_admin_required
-def superadmin_users_view(request):
-    q = request.GET.get('q', '').strip()
-    role_filter = request.GET.get('role', '').strip()
-    users_qs = User.objects.all().order_by('-date_joined')
-    if q:
-        users_qs = users_qs.filter(Q(email__icontains=q) | Q(first_name__icontains=q) | Q(last_name__icontains=q))
-    if role_filter:
-        users_qs = users_qs.filter(role=role_filter)
-    return render(request, 'superadmin/users.html', {
-        'users_list': users_qs[:100],
-        'search_q': q,
-        'role_filter': role_filter,
-    })
-
-
-@super_admin_required
-@require_POST
-def superadmin_user_action_view(request, user_id: int):
-    from django.core.exceptions import ValidationError
-    from apps.superadmin.services import PlatformOperationsService
-
-    target = get_object_or_404(User, pk=user_id)
-    action = request.POST.get('action', '').upper()
-    reason = request.POST.get('reason', '').strip()
-    ip = request.META.get('REMOTE_ADDR')
-    try:
-        if action == 'DEACTIVATE':
-            PlatformOperationsService.deactivate_user(admin_user=request.user, target_user=target, reason=reason, ip_address=ip)
-            messages.warning(request, f"Deactivated user {target.email}.")
-        elif action == 'REACTIVATE':
-            PlatformOperationsService.reactivate_user(admin_user=request.user, target_user=target, reason=reason, ip_address=ip)
-            messages.success(request, f"Reactivated user {target.email}.")
-    except ValidationError as exc:
-        messages.error(request, '; '.join(exc.messages) if hasattr(exc, 'messages') else str(exc))
-    return redirect('superadmin_users')
-
-
-@super_admin_required
-def superadmin_integrations_view(request):
-    conns = ChannelConnection.objects.select_related('business').order_by('-updated_at')[:100]
-    by_status = list(ChannelConnection.objects.values('channel_type', 'status').annotate(total=Count('id')))
-    failed_webhooks = WebhookEvent.objects.filter(processing_status=WebhookEvent.Status.FAILED).order_by('-received_at')[:25]
-    return render(request, 'superadmin/integrations.html', {
-        'connections': conns,
-        'by_status': by_status,
-        'failed_webhooks': failed_webhooks,
-    })
-
-
-@super_admin_required
-def superadmin_system_health_view(request):
-    from apps.superadmin.services import PlatformOperationsService
-    health = PlatformOperationsService.get_system_health()
-    return render(request, 'superadmin/system_health.html', {'health': health})
-
-
-@super_admin_required
-def superadmin_audit_logs_view(request):
-    from apps.audit_logs.models import PlatformAuditLog
-    logs = PlatformAuditLog.objects.select_related('actor', 'business')[:100]
-    return render(request, 'superadmin/audit_logs.html', {'logs': logs})
-
-
-@super_admin_required
-def superadmin_settings_view(request):
-    from apps.superadmin.models import PlatformSettings
-    from apps.superadmin.services import PlatformAuditService
-    ps = PlatformSettings.get_solo()
-    if request.method == 'POST':
-        prev = {'maintenance_mode': ps.maintenance_mode, 'default_ai_model': ps.default_ai_model}
-        ps.platform_name = request.POST.get('platform_name', ps.platform_name).strip()[:120]
-        ps.support_email = request.POST.get('support_email', ps.support_email).strip()
-        ps.allow_public_registration = request.POST.get('allow_public_registration') == '1'
-        ps.require_business_approval = request.POST.get('require_business_approval') == '1'
-        ps.default_ai_model = request.POST.get('default_ai_model', ps.default_ai_model).strip()[:80]
-        ps.maintenance_mode = request.POST.get('maintenance_mode') == '1'
-        ps.maintenance_message = request.POST.get('maintenance_message', ps.maintenance_message).strip()
-        ps.landing_hero_badge = request.POST.get('landing_hero_badge', ps.landing_hero_badge).strip()[:120]
-        ps.landing_hero_title = request.POST.get('landing_hero_title', ps.landing_hero_title).strip()[:255]
-        ps.landing_hero_subtitle = request.POST.get('landing_hero_subtitle', ps.landing_hero_subtitle).strip()
-        ps.landing_cta_text = request.POST.get('landing_cta_text', ps.landing_cta_text).strip()[:80]
-        ps.landing_show_pricing = request.POST.get('landing_show_pricing') == '1'
-        ps.landing_announcement_banner = request.POST.get('landing_announcement_banner', '').strip()[:255]
-        ps.updated_by = request.user
-        ps.save()
-        PlatformAuditService.log(
-            actor=request.user,
-            action='PLATFORM_SETTINGS_UPDATED',
-            target_type='PlatformSettings',
-            target_id=ps.pk,
-            previous_value=prev,
-            new_value={'maintenance_mode': ps.maintenance_mode, 'default_ai_model': ps.default_ai_model},
-            ip_address=request.META.get('REMOTE_ADDR'),
-        )
-        messages.success(request, "Platform settings updated.")
-        return redirect('superadmin_settings')
-    return render(request, 'superadmin/settings.html', {'ps': ps})
-
-
-@super_admin_required
-@require_POST
-def superadmin_support_start_view(request, business_id: int):
-    from django.core.exceptions import ValidationError
-    from apps.superadmin.services import PlatformOperationsService
-    biz = get_object_or_404(Business, pk=business_id)
-    reason = request.POST.get('reason', '').strip()
-    try:
-        sess = PlatformOperationsService.start_support_session(
-            admin_user=request.user, business=biz, reason=reason, ip_address=request.META.get('REMOTE_ADDR')
-        )
-        request.session['support_access_session_id'] = sess.id
-        request.session['active_business_id'] = biz.id
-        messages.info(request, f"Read-only support access started for {biz.name}.")
-        return redirect('business_dashboard')
-    except ValidationError as exc:
-        messages.error(request, str(exc))
-        return redirect('superadmin_business_detail', pk=biz.id)
-
-
-@super_admin_required
-@require_POST
-def superadmin_support_end_view(request, session_id: int):
-    from apps.superadmin.models import SupportAccessSession
-    from apps.superadmin.services import PlatformOperationsService
-    sess = get_object_or_404(SupportAccessSession, pk=session_id, admin_user=request.user)
-    PlatformOperationsService.end_support_session(session=sess, admin_user=request.user, ip_address=request.META.get('REMOTE_ADDR'))
-    request.session.pop('support_access_session_id', None)
-    messages.success(request, "Support access session terminated.")
-    return redirect('superadmin_businesses')
-
-
-@super_admin_required
-def superadmin_reports_export_view(request):
-    from django.http import HttpResponse
-    from apps.superadmin.services import PlatformOperationsService
-    report_type = request.GET.get('type', 'businesses')
-    csv_data = PlatformOperationsService.export_report_csv(report_type)
-    resp = HttpResponse(csv_data, content_type='text/csv; charset=utf-8')
-    resp['X-Content-Type-Options'] = 'nosniff'
-    resp['Content-Disposition'] = f'attachment; filename="platform_{report_type}.csv"'
-    return resp
-
-
-@super_admin_required
-@require_POST
-def superadmin_ai_provider_create_view(request):
-    from apps.superadmin.models import PlatformAIProvider
-    from apps.superadmin.services import PlatformAuditService
+    base_url = request.POST.get('base_url', '').strip()
+    if not base_url:
+        if auto_detected_provider or provider == detected['provider']:
+            base_url = detected['base_url'] or DEFAULT_BASE_URLS.get(provider, '')
+        else:
+            base_url = DEFAULT_BASE_URLS.get(provider, '')
 
     name = request.POST.get('name', '').strip()
-    raw_key = request.POST.get('api_key', '').strip()
-    model_name = request.POST.get('model_name', 'gpt-4o-mini').strip() or 'gpt-4o-mini'
-    if not name or not raw_key:
-        messages.error(request, "Provider label and API key are required.")
-        return redirect('superadmin_ai_analytics')
+    if not name:
+        lbl = detected['label'] if auto_detected_provider or provider == detected['provider'] else PROVIDER_LABELS.get(provider, provider)
+        name = f"{lbl} ({model_name})"
 
     limit_raw = request.POST.get('token_limit', '').strip()
     token_limit = int(limit_raw) if limit_raw.isdigit() and int(limit_raw) > 0 else None
-    priority_raw = request.POST.get('priority', '1').strip()
-    priority = int(priority_raw) if priority_raw.isdigit() and int(priority_raw) > 0 else 1
+    priority_raw = request.POST.get('priority', '').strip()
+    if priority_raw.isdigit() and int(priority_raw) > 0:
+        priority = int(priority_raw)
+    else:
+        max_prio = PlatformAIProvider.objects.aggregate(m=Max('priority'))['m'] or 0
+        priority = max_prio + 1
 
     entry = PlatformAIProvider(
         name=name[:120],
-        provider=request.POST.get('provider', PlatformAIProvider.ProviderType.OPENAI),
+        provider=provider,
         model_name=model_name[:120],
-        base_url=request.POST.get('base_url', '').strip(),
+        base_url=base_url,
         priority=priority,
         token_limit=token_limit,
         created_by=request.user,
@@ -1257,7 +1040,16 @@ def superadmin_ai_provider_create_view(request):
         new_value={'name': entry.name, 'provider': entry.provider, 'model': entry.model_name, 'priority': entry.priority},
         ip_address=request.META.get('REMOTE_ADDR'),
     )
-    messages.success(request, f"Added AI provider '{entry.name}' ({entry.model_name}).")
+
+    if request.POST.get('auto_test') == '1':
+        ok, msg = PlatformAIHealthService.check_and_autofix_provider(entry)
+        entry.refresh_from_db()
+        if ok:
+            messages.success(request, f"Added & verified '{entry.name}' ({entry.provider} / {entry.model_name}): {msg}")
+        else:
+            messages.warning(request, f"Saved '{entry.name}' ({entry.provider} / {entry.model_name}), but live test failed: {msg}")
+    else:
+        messages.success(request, f"Added AI provider '{entry.name}' ({entry.model_name}).")
     return redirect('superadmin_ai_analytics')
 
 

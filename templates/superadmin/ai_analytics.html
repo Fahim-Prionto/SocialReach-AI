@@ -23,7 +23,7 @@
     <div class="d-flex align-items-center gap-2">
         {% if provider_config.has_platform_key %}
             <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
-                <i class="fa-solid fa-key me-1"></i>OpenAI API Configured
+                <i class="fa-solid fa-key me-1"></i>Platform AI Configured
             </span>
         {% else %}
             <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2">
@@ -35,27 +35,122 @@
 
 <!-- Platform AI Keys, Models & Auto-Failover Pool -->
 <div class="card border-0 shadow-sm p-3 mb-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
             <h6 class="fw-bold mb-0"><i class="fa-solid fa-layer-group text-primary me-2"></i>Platform AI Keys, Models &amp; Auto-Failover Pool</h6>
-            <span class="small text-muted">Configured here (no .env required). Automatically powers all businesses and switches to the next healthy model if token limit is reached or an API fails.</span>
+            <span class="small text-muted">Just paste any AI API key (OpenAI, Gemini, Groq, OpenRouter, xAI, Claude, DeepSeek) — provider, model, label, and endpoint are configured &amp; verified automatically.</span>
         </div>
     </div>
-    <form method="post" action="{% url 'superadmin_ai_provider_create' %}" class="row g-2 mb-3">
+    <form method="post" action="{% url 'superadmin_ai_provider_create' %}" autocomplete="off" class="mb-3" id="aiProviderCreateForm">
         {% csrf_token %}
-        <div class="col-md-2"><input type="text" name="name" class="form-control form-control-sm" placeholder="Label (e.g. Primary GPT)" required></div>
-        <div class="col-md-2">
-            <select name="provider" class="form-select form-select-sm">
-                {% for k, lbl in provider_choices %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}
-            </select>
+        <div class="row g-2 align-items-center mb-2">
+            <div class="col-lg-7">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light"><i class="fa-solid fa-key text-primary"></i></span>
+                    <input type="password" name="api_key" id="aiApiKeyInput" class="form-control" placeholder="Paste any API key here (sk-..., AIza..., gsk_..., sk-or-..., xai-..., sk-ant-...)" autocomplete="new-password" data-lpignore="true" required>
+                    <button class="btn btn-outline-secondary" type="button" id="aiKeyToggleBtn" title="Show/Hide Key"><i class="fa-regular fa-eye"></i></button>
+                </div>
+            </div>
+            <div class="col-lg-3">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" name="auto_test" value="1" id="aiAutoTest" checked>
+                    <label class="form-check-label small" for="aiAutoTest">Test &amp; auto-verify key</label>
+                </div>
+            </div>
+            <div class="col-lg-2 d-grid">
+                <button type="submit" class="btn btn-sm btn-primary fw-semibold"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Add API Key</button>
+            </div>
         </div>
-        <div class="col-md-2"><input type="text" name="model_name" value="gpt-4o-mini" class="form-control form-control-sm" placeholder="Model name" required></div>
-        <div class="col-md-2"><input type="password" name="api_key" class="form-control form-control-sm" placeholder="API Key (encrypted)" required></div>
-        <div class="col-md-2"><input type="url" name="base_url" class="form-control form-control-sm" placeholder="Base URL (optional)"></div>
-        <div class="col-md-1"><input type="number" name="priority" value="1" min="1" class="form-control form-control-sm" title="Priority (1=highest)"></div>
-        <div class="col-md-1"><input type="number" name="token_limit" min="1" class="form-control form-control-sm" placeholder="Limit" title="Token limit"></div>
-        <div class="col-12"><button type="submit" class="btn btn-sm btn-primary">Add AI Model / Key</button></div>
+        <div id="aiDetectedBanner" class="small text-muted mb-2">
+            <i class="fa-solid fa-circle-info me-1"></i>All details below are optional — leave them as <strong>Auto</strong> and they will fill automatically from your key.
+        </div>
+        <details class="border rounded p-2 bg-light-subtle">
+            <summary class="small fw-semibold text-secondary" style="cursor: pointer;">Optional Overrides (Provider, Model, Label, Base URL, Priority, Token Limit)</summary>
+            <div class="row g-2 mt-2">
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1" for="aiProviderSelect">Provider</label>
+                    <select name="provider" id="aiProviderSelect" class="form-select form-select-sm" autocomplete="off">
+                        <option value="AUTO" selected>Auto-Detect from Key</option>
+                        {% for k, lbl in provider_choices %}<option value="{{ k }}">{{ lbl }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1" for="aiModelInput">Model Name</label>
+                    <input type="text" name="model_name" id="aiModelInput" class="form-control form-control-sm" placeholder="Auto-selected" autocomplete="off" data-lpignore="true">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1" for="aiLabelInput">Label</label>
+                    <input type="text" name="name" id="aiLabelInput" class="form-control form-control-sm" placeholder="Auto-named" autocomplete="off" data-lpignore="true">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1" for="aiBaseUrlInput">Base URL</label>
+                    <input type="url" name="base_url" id="aiBaseUrlInput" class="form-control form-control-sm" placeholder="Auto endpoint" autocomplete="off">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small text-muted mb-1" for="aiPriorityInput">Priority</label>
+                    <input type="number" name="priority" id="aiPriorityInput" min="1" class="form-control form-control-sm" placeholder="Auto" autocomplete="off">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small text-muted mb-1" for="aiLimitInput">Token Limit</label>
+                    <input type="number" name="token_limit" id="aiLimitInput" min="1" class="form-control form-control-sm" placeholder="Unlimited" autocomplete="off">
+                </div>
+            </div>
+        </details>
     </form>
+    <script>
+    (function () {
+        var keyInput = document.getElementById('aiApiKeyInput');
+        var toggleBtn = document.getElementById('aiKeyToggleBtn');
+        var banner = document.getElementById('aiDetectedBanner');
+        var modelInput = document.getElementById('aiModelInput');
+        var labelInput = document.getElementById('aiLabelInput');
+        var baseUrlInput = document.getElementById('aiBaseUrlInput');
+        var providerSelect = document.getElementById('aiProviderSelect');
+
+        function detectKeySpec(raw) {
+            var k = (raw || '').trim();
+            if (!k) return null;
+            if (k.indexOf('AIza') === 0) return { provider: 'GEMINI_COMPAT', model: 'gemini-2.5-flash', label: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/' };
+            if (k.indexOf('gsk_') === 0) return { provider: 'GROQ', model: 'llama-3.3-70b-versatile', label: 'Groq', url: 'https://api.groq.com/openai/v1' };
+            if (k.indexOf('sk-or-') === 0) return { provider: 'OPENROUTER', model: 'openai/gpt-4o-mini', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1' };
+            if (k.indexOf('xai-') === 0) return { provider: 'CUSTOM', model: 'grok-3-mini', label: 'xAI Grok', url: 'https://api.x.ai/v1' };
+            if (k.indexOf('sk-ant-') === 0) return { provider: 'CUSTOM', model: 'claude-3-5-haiku-latest', label: 'Anthropic Claude', url: 'https://api.anthropic.com/v1/' };
+            if (k.indexOf('csk-') === 0) return { provider: 'CUSTOM', model: 'llama-3.3-70b', label: 'Cerebras', url: 'https://api.cerebras.ai/v1' };
+            if (k.indexOf('hf_') === 0) return { provider: 'CUSTOM', model: 'meta-llama/Llama-3.1-8B-Instruct', label: 'HuggingFace', url: 'https://router.huggingface.co/v1' };
+            if (k.indexOf('nvapi-') === 0) return { provider: 'CUSTOM', model: 'meta/llama-3.1-70b-instruct', label: 'NVIDIA NIM', url: 'https://integrate.api.nvidia.com/v1' };
+            if (/^sk-[0-9a-fA-F]{32}$/.test(k)) return { provider: 'CUSTOM', model: 'deepseek-chat', label: 'DeepSeek (or OpenAI)', url: 'https://api.deepseek.com/v1' };
+            if (k.indexOf('sk-') === 0) return { provider: 'OPENAI', model: 'gpt-4o-mini', label: 'OpenAI', url: 'https://api.openai.com/v1' };
+            return { provider: 'AUTO', model: 'auto-selected', label: 'Custom / OpenAI-Compatible', url: '' };
+        }
+
+        if (toggleBtn && keyInput) {
+            toggleBtn.addEventListener('click', function () {
+                var isPwd = keyInput.type === 'password';
+                keyInput.type = isPwd ? 'text' : 'password';
+                toggleBtn.innerHTML = isPwd ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+            });
+        }
+
+        if (keyInput && banner) {
+            keyInput.addEventListener('input', function () {
+                var spec = detectKeySpec(keyInput.value);
+                if (!spec) {
+                    banner.className = 'small text-muted mb-2';
+                    banner.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i>All details below are optional — leave them as <strong>Auto</strong> and they will fill automatically from your key.';
+                    if (modelInput) modelInput.placeholder = 'Auto-selected';
+                    if (labelInput) labelInput.placeholder = 'Auto-named';
+                    if (baseUrlInput) baseUrlInput.placeholder = 'Auto endpoint';
+                    return;
+                }
+                banner.className = 'small text-success fw-medium mb-2';
+                banner.innerHTML = '<i class="fa-solid fa-wand-magic-sparkles me-1"></i>Detected: <strong>' + spec.label + '</strong> &middot; Default model: <code>' + spec.model + '</code>' + (providerSelect && providerSelect.value !== 'AUTO' ? ' (overridden by selected provider)' : '');
+                if (modelInput) modelInput.placeholder = spec.model;
+                if (labelInput) labelInput.placeholder = spec.label + ' (' + spec.model + ')';
+                if (baseUrlInput) baseUrlInput.placeholder = spec.url || 'Default OpenAI endpoint';
+            });
+        }
+    })();
+    </script>
     <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
             <thead><tr><th>Prio</th><th>Name</th><th>Provider / Model</th><th>Key</th><th>Tokens (Used / Limit)</th><th>Health</th><th>Actions</th></tr></thead>

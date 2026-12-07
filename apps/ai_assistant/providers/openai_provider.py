@@ -95,6 +95,37 @@ class OpenAIProvider(BaseAIProvider):
     def __str__(self) -> str:
         return f"OpenAIProvider(model='{self.model}')"
 
+    @staticmethod
+    def _extract_error_detail(exc: Exception) -> str:
+        """Extract concise upstream error detail without leaking credentials."""
+        detail = getattr(exc, 'message', None) or str(exc)
+        detail = ' '.join(str(detail).split())
+        return detail[:180]
+
+    def _raise_provider_error(self, exc: Exception, operation: str) -> None:
+        """Translate SDK exceptions into normalized OpenAIProviderError instances."""
+        detail = self._extract_error_detail(exc)
+        if isinstance(exc, AuthenticationError):
+            logger.error("AI authentication failed in %s (model: %s): %s", operation, self.model, exc)
+            raise OpenAIProviderError(f"Invalid or unauthorized API key ({detail}).", category="AUTH_ERROR", raw_error=exc) from exc
+        if isinstance(exc, APITimeoutError):
+            logger.error("AI request timed out after %ds in %s (model: %s)", self.timeout, operation, self.model)
+            raise OpenAIProviderError(f"AI request timed out after {self.timeout}s.", category="TIMEOUT", raw_error=exc) from exc
+        if isinstance(exc, RateLimitError):
+            logger.error("AI rate limit/quota exceeded in %s (model: %s): %s", operation, self.model, exc)
+            raise OpenAIProviderError(f"Rate limit or quota exceeded ({detail}).", category="RATE_LIMIT", raw_error=exc) from exc
+        if isinstance(exc, APIConnectionError):
+            logger.error("AI connection error in %s (model: %s): %s", operation, self.model, exc)
+            raise OpenAIProviderError("AI service unavailable or connection failed.", category="UNAVAILABLE", raw_error=exc) from exc
+        if isinstance(exc, NotFoundError):
+            logger.error("AI model not found in %s: %s (%s)", operation, self.model, exc)
+            raise OpenAIProviderError(f"Model '{self.model}' not found or unsupported ({detail}).", category="INVALID_MODEL", raw_error=exc) from exc
+        if isinstance(exc, BadRequestError):
+            logger.error("AI bad request in %s (model: %s): %s", operation, self.model, exc)
+            raise OpenAIProviderError(f"Invalid request for model '{self.model}': {detail}", category="INVALID_REQUEST", raw_error=exc) from exc
+        logger.error("AI %s error: %s (%s)", operation, type(exc).__name__, exc)
+        raise OpenAIProviderError(f"AI {operation} error ({type(exc).__name__}): {detail}", category="UNEXPECTED_ERROR", raw_error=exc) from exc
+
     def _get_client(self):
         """Lazily initialize the OpenAI client."""
         if self._client is None:
@@ -183,30 +214,8 @@ class OpenAIProvider(BaseAIProvider):
                 model=self.model,
                 latency_ms=elapsed_ms,
             )
-        except AuthenticationError as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI authentication failed (model: %s): %s", self.model, exc)
-            raise OpenAIProviderError("Invalid or unauthorized OpenAI API key.", category="AUTH_ERROR", raw_error=exc) from exc
-        except APITimeoutError as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI request timed out after %ds (model: %s)", self.timeout, self.model)
-            raise OpenAIProviderError(f"OpenAI request timed out after {self.timeout}s.", category="TIMEOUT", raw_error=exc) from exc
-        except RateLimitError as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI rate limit exceeded (model: %s): %s", self.model, exc)
-            raise OpenAIProviderError("OpenAI rate limit exceeded. Please try again shortly.", category="RATE_LIMIT", raw_error=exc) from exc
-        except APIConnectionError as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI connection error (model: %s): %s", self.model, exc)
-            raise OpenAIProviderError("OpenAI service unavailable or connection failed.", category="UNAVAILABLE", raw_error=exc) from exc
-        except NotFoundError as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI model not found: %s", self.model)
-            raise OpenAIProviderError(f"OpenAI model '{self.model}' not found or unsupported.", category="INVALID_MODEL", raw_error=exc) from exc
         except Exception as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI generate_reply error: %s (%s)", type(exc).__name__, exc)
-            raise OpenAIProviderError(f"OpenAI reply generation error: {type(exc).__name__}", category="UNEXPECTED_ERROR", raw_error=exc) from exc
+            self._raise_provider_error(exc, 'reply generation')
 
     def analyze_message(
         self,
@@ -340,22 +349,8 @@ class OpenAIProvider(BaseAIProvider):
                 total_tokens=usage.total_tokens if usage else 0,
                 latency_ms=elapsed_ms,
             )
-        except AuthenticationError as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI authentication failed in summarization: %s", exc)
-            raise OpenAIProviderError("Invalid or unauthorized OpenAI API key.", category="AUTH_ERROR", raw_error=exc) from exc
-        except (APITimeoutError, APIConnectionError) as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI connection/timeout error in summarization: %s", exc)
-            raise OpenAIProviderError("OpenAI service unavailable or timed out.", category="UNAVAILABLE", raw_error=exc) from exc
-        except RateLimitError as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI rate limit in summarization: %s", exc)
-            raise OpenAIProviderError("OpenAI rate limit exceeded during summarization.", category="RATE_LIMIT", raw_error=exc) from exc
         except Exception as exc:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
-            logger.error("OpenAI summarize_conversation error: %s (%s)", type(exc).__name__, exc)
-            raise OpenAIProviderError(f"OpenAI summarization failed: {type(exc).__name__}", category="UNEXPECTED_ERROR", raw_error=exc) from exc
+            self._raise_provider_error(exc, 'summarization')
 
     @staticmethod
     def _heuristic_analysis(text: str, latency_ms: int = 0) -> AIAnalysisResult:

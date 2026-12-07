@@ -199,3 +199,40 @@ class Step14SuperAdminTests(TestCase):
                 cs_res = AIContentStudioService.generate_caption(business=self.biz, prompt='Spring sale', user=self.owner)
                 self.assertTrue(cs_res['success'])
                 self.assertEqual(cs_res['caption'], 'Spring offer!')
+
+    def test_key_only_auto_detection_and_autofill_guard(self):
+        from cryptography.fernet import Fernet
+        from django.test import override_settings
+        from apps.superadmin.models import PlatformAIProvider
+
+        with override_settings(FIELD_ENCRYPTION_KEY=Fernet.generate_key().decode()):
+            self.client.force_login(self.superadmin)
+            # Only api_key submitted for Gemini (no name, no provider, no model, no priority)
+            self.client.post(reverse('superadmin_ai_provider_create'), {
+                'api_key': 'AIzaSyDummyGeminiKeyValue123456',
+                'provider': 'AUTO',
+            })
+            # OpenAI key with Chrome-autofilled space-containing model_name ('Gemini API Key')
+            self.client.post(reverse('superadmin_ai_provider_create'), {
+                'api_key': 'sk-proj-DummyOpenAIKeyValue123456',
+                'provider': 'AUTO',
+                'model_name': 'Gemini API Key',
+            })
+            # Groq key with blank fields
+            self.client.post(reverse('superadmin_ai_provider_create'), {
+                'api_key': 'gsk_DummyGroqKeyValue123456',
+            })
+
+            gemini = PlatformAIProvider.objects.get(provider='GEMINI_COMPAT')
+            openai_entry = PlatformAIProvider.objects.get(provider='OPENAI')
+            groq = PlatformAIProvider.objects.get(provider='GROQ')
+
+            self.assertEqual(gemini.model_name, 'gemini-2.5-flash')
+            self.assertIn('generativelanguage.googleapis.com', gemini.base_url)
+            self.assertEqual(gemini.priority, 1)
+
+            self.assertEqual(openai_entry.model_name, 'gpt-4o-mini')
+            self.assertEqual(openai_entry.priority, 2)
+
+            self.assertEqual(groq.model_name, 'llama-3.3-70b-versatile')
+            self.assertEqual(groq.priority, 3)
