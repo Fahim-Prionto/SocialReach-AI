@@ -24,9 +24,12 @@
                             {% csrf_token %}
                             <input type="hidden" name="reason" value="Super Admin governance action">
                             {% if u.is_active %}
-                            <button name="action" value="DEACTIVATE" class="btn btn-xs btn-outline-danger">Deactivate</button>
+                            <button name="action" value="DEACTIVATE" class="btn btn-xs btn-outline-warning">Deactivate</button>
                             {% else %}
                             <button name="action" value="REACTIVATE" class="btn btn-xs btn-outline-success">Reactivate</button>
+                            {% endif %}
+                            {% if not u.is_superuser and u.role != 'SUPER_ADMIN' %}
+                            <button name="action" value="DELETE" class="btn btn-xs btn-outline-danger ms-1" onclick="return confirm('Permanently delete user {{ u.email|escapejs }}?');">Delete</button>
                             {% endif %}
                         </form>
                         {% endif %}

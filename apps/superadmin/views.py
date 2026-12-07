@@ -855,6 +855,7 @@ def superadmin_users_view(request):
 @require_POST
 def superadmin_user_action_view(request, user_id: int):
     from django.core.exceptions import ValidationError
+    from apps.businesses.schema_manager import delete_user_account_safely
     from apps.superadmin.services import PlatformOperationsService
 
     target = get_object_or_404(User, pk=user_id)
@@ -868,6 +869,14 @@ def superadmin_user_action_view(request, user_id: int):
         elif action == 'REACTIVATE':
             PlatformOperationsService.reactivate_user(admin_user=request.user, target_user=target, reason=reason, ip_address=ip)
             messages.success(request, f"Reactivated user {target.email}.")
+        elif action == 'DELETE':
+            deleted_email = delete_user_account_safely(
+                target,
+                admin_user=request.user,
+                reason=reason or 'Deleted from Super Admin Users',
+                ip_address=ip,
+            )
+            messages.success(request, f"Permanently deleted user {deleted_email}. That email can now register again.")
     except ValidationError as exc:
         messages.error(request, '; '.join(exc.messages) if hasattr(exc, 'messages') else str(exc))
     return redirect('superadmin_users')

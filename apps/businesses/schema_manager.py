@@ -391,13 +391,90 @@ def _cleanup_business_media(business_id: int) -> None:
             shutil.rmtree(target, ignore_errors=True)
 
 
+def delete_user_account_safely(user, *, admin_user=None, reason: str = '', ip_address: str | None = None, log_audit: bool = True) -> str:
+    """
+    Permanently delete a non-superadmin User row from ``public`` without triggering
+    Django ORM Collector lookups against tenant-only tables absent from ``public``.
+    """
+    from django.contrib.admin.models import LogEntry
+    from django.core.exceptions import ValidationError
+    from apps.audit_logs.models import PlatformAuditLog
+    from apps.businesses.models import Business, BusinessMembership
+    from apps.integrations.models import OAuthState
+    from apps.subscriptions.models import (
+        PaymentTransaction,
+        SubscriptionAuditLog,
+        SubscriptionChange,
+    )
+    from apps.superadmin.models import (
+        PlatformAIProvider,
+        PlatformAdminRole,
+        PlatformSettings,
+        SupportAccessSession,
+    )
+
+    if user is None:
+        raise ValidationError("User not found.")
+    if getattr(user, 'is_superuser', False) or getattr(user, 'is_staff', False) or getattr(user, 'role', '') == 'SUPER_ADMIN':
+        raise ValidationError("Super Admin / staff accounts cannot be deleted.")
+    if admin_user is not None and getattr(admin_user, 'pk', None) == user.pk:
+        raise ValidationError("You cannot delete your own account.")
+
+    with tenant_schema_context('public'):
+        if Business.objects.filter(owner_id=user.pk).exists():
+            raise ValidationError("This user still owns a business. Delete their business first.")
+        if BusinessMembership.objects.filter(user_id=user.pk).exists():
+            raise ValidationError("This user still belongs to an active business. Delete or remove their business membership first.")
+
+        user_id = user.pk
+        user_email = user.email
+
+        with transaction.atomic():
+            LogEntry.objects.filter(user_id=user_id).delete()
+            PlatformSettings.objects.filter(updated_by_id=user_id).update(updated_by=None)
+            PlatformAdminRole.objects.filter(user_id=user_id).delete()
+            PlatformAdminRole.objects.filter(assigned_by_id=user_id).update(assigned_by=None)
+            SupportAccessSession.objects.filter(admin_user_id=user_id).delete()
+            PlatformAIProvider.objects.filter(created_by_id=user_id).update(created_by=None)
+            PaymentTransaction.objects.filter(submitted_by_id=user_id).update(submitted_by=None)
+            PaymentTransaction.objects.filter(verified_by_id=user_id).update(verified_by=None)
+            SubscriptionChange.objects.filter(actor_id=user_id).update(actor=None)
+            SubscriptionAuditLog.objects.filter(actor_id=user_id).update(actor=None)
+            OAuthState.objects.filter(user_id=user_id).delete()
+            PlatformAuditLog.objects.filter(actor_id=user_id).update(actor=None)
+
+            user.groups.clear()
+            user.user_permissions.clear()
+
+            table_name = user._meta.db_table
+            with connection.cursor() as cursor:
+                cursor.execute(f'DELETE FROM "{table_name}" WHERE id = %s', [user_id])
+
+            if log_audit:
+                PlatformAuditLog.objects.create(
+                    actor=admin_user,
+                    action='USER_DELETED',
+                    target_type='User',
+                    target_id=str(user_id),
+                    previous_value={'id': user_id, 'email': user_email},
+                    new_value={'deleted': True},
+                    reason=reason or 'Deleted by Super Admin',
+                    ip_address=ip_address,
+                )
+
+    logger.info("Deleted orphaned user account #%s (%s)", user_id, user_email)
+    return user_email
+
+
 def delete_business_and_schema(business, *, admin_user=None, reason: str = '', ip_address: str | None = None) -> dict:
     """
     Permanently delete a business, DROP its PostgreSQL schema + all tenant tables (CASCADE),
-    clean up its shared ``public`` references, remove per-business media, and log the audit event.
+    clean up its shared ``public`` references, remove orphaned non-admin owner/member
+    user accounts so their email can re-register, remove per-business media, and log audit.
     """
+    from django.contrib.auth import get_user_model
     from apps.audit_logs.models import PlatformAuditLog
-    from apps.businesses.models import BusinessMembership
+    from apps.businesses.models import Business, BusinessMembership
     from apps.integrations.models import ChannelConnection, OAuthState
     from apps.subscriptions.models import (
         BillingSettings,
@@ -416,12 +493,20 @@ def delete_business_and_schema(business, *, admin_user=None, reason: str = '', i
     from apps.superadmin.models import SupportAccessSession
     from apps.unified_inbox.models import WebhookEvent
 
+    UserModel = get_user_model()
     business_id = business.pk
     business_name = business.name
     business_slug = business.slug
     schema_name = business.schema_name or f"tenant_{business_id}"
+    deleted_emails: list[str] = []
 
     with tenant_schema_context('public'):
+        candidate_user_ids = set(
+            BusinessMembership.objects.filter(business_id=business_id).values_list('user_id', flat=True)
+        )
+        if business.owner_id:
+            candidate_user_ids.add(business.owner_id)
+
         with transaction.atomic():
             # 1. Drop the tenant PostgreSQL schema & every table/data in it
             drop_business_schema(schema_name)
@@ -458,6 +543,27 @@ def delete_business_and_schema(business, *, admin_user=None, reason: str = '', i
             with connection.cursor() as cursor:
                 cursor.execute("DELETE FROM businesses_business WHERE id = %s", [business_id])
 
+            # 3. Delete orphaned non-admin user accounts (e.g. owner/members with no other business)
+            #    so their email address is freed up to register again.
+            for uid in candidate_user_ids:
+                if admin_user is not None and getattr(admin_user, 'pk', None) == uid:
+                    continue
+                if Business.objects.filter(owner_id=uid).exists():
+                    continue
+                if BusinessMembership.objects.filter(user_id=uid).exists():
+                    continue
+                u = UserModel.objects.filter(pk=uid).first()
+                if u and not u.is_superuser and not u.is_staff and getattr(u, 'role', '') != 'SUPER_ADMIN':
+                    deleted_emails.append(
+                        delete_user_account_safely(
+                            u,
+                            admin_user=admin_user,
+                            reason=reason or f'Orphaned by deletion of business {business_name}',
+                            ip_address=ip_address,
+                            log_audit=False,
+                        )
+                    )
+
             PlatformAuditLog.objects.create(
                 actor=admin_user,
                 action='BUSINESS_DELETED',
@@ -469,6 +575,7 @@ def delete_business_and_schema(business, *, admin_user=None, reason: str = '', i
                     'name': business_name,
                     'slug': business_slug,
                     'schema_name': schema_name,
+                    'deleted_user_emails': deleted_emails,
                 },
                 new_value={'deleted': True, 'schema_dropped': True},
                 reason=reason or 'Deleted by Super Admin',
@@ -480,6 +587,7 @@ def delete_business_and_schema(business, *, admin_user=None, reason: str = '', i
         'business_id': business_id,
         'business_name': business_name,
         'schema_name': schema_name,
+        'deleted_user_emails': deleted_emails,
     }
 
 
