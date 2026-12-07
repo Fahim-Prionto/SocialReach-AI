@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy — {{ ps.platform_name|default:"SocialReach AI" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sr-legal-navbar {
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .sr-legal-hero {
+        background: linear-gradient(180deg, #f8faff 0%, #ffffff 100%);
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .sr-legal-card {
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+    }
+    .sr-legal-card h2 {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-top: 1.75rem;
+        margin-bottom: 0.65rem;
+    }
+    .sr-legal-card h2:first-child {
+        margin-top: 0;
+    }
+    .sr-legal-card p, .sr-legal-card li {
+        color: #475569;
+        font-size: 0.95rem;
+        line-height: 1.7;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<nav class="navbar navbar-expand-lg sr-legal-navbar sticky-top">
+    <div class="container py-2">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="{% url 'home' %}">
+            <span class="rounded-3 d-inline-flex align-items-center justify-content-center text-white" style="width:34px;height:34px;background:linear-gradient(135deg,#4f46e5,#7c3aed);">
+                <i class="fa-solid fa-bolt-lightning"></i>
+            </span>
+            <span>{{ ps.platform_name|default:"SocialReach AI" }}</span>
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'terms_of_service' %}" class="btn btn-sm btn-link text-decoration-none text-secondary fw-medium">Terms of Service</a>
+            <a href="{% url 'login' %}" class="btn btn-sm btn-outline-secondary rounded-3 px-3">Sign In</a>
+            <a href="{% url 'register' %}" class="btn btn-sm btn-primary rounded-3 px-3">Get Started</a>
+        </div>
+    </div>
+</nav>
+
+<section class="sr-legal-hero py-5">
+    <div class="container" style="max-width: 880px;">
+        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 mb-3">
+            <i class="fa-solid fa-shield-halved me-1"></i>Legal &amp; Data Protection
+        </span>
+        <h1 class="fw-bold text-dark mb-2">Privacy Policy</h1>
+        <p class="text-muted mb-0">
+            Last updated: December 7, 2026 &middot; Applies to {{ ps.platform_name|default:"SocialReach AI" }} web application, customer inbox, AI assistant, and connected Meta integrations.
+        </p>
+    </div>
+</section>
+
+<section class="py-5 bg-white">
+    <div class="container" style="max-width: 880px;">
+        <div class="card sr-legal-card p-4 p-md-5 bg-white">
+            <h2>1. Information We Collect</h2>
+            <p>
+                {{ ps.platform_name|default:"SocialReach AI" }} provides a multi-tenant omnichannel customer engagement, CRM, AI assistant, and social publishing platform for businesses. Depending on how you use the platform, we process:
+            </p>
+            <ul>
+                <li><strong>Account &amp; Workspace Data:</strong> Business name, owner/team member names, email addresses, phone numbers, billing status, and role permissions.</li>
+                <li><strong>Connected Channel Data (Meta, Facebook, Instagram, WhatsApp):</strong> When an authorized business administrator connects a Facebook Page, Instagram Professional account, or WhatsApp Business number, we receive Page/account IDs, display names, encrypted OAuth access tokens, webhook subscriptions, customer messages, comments, and delivery/read events.</li>
+                <li><strong>CRM &amp; Knowledge Base Data:</strong> Contacts, leads, notes, quotations, invoices, uploaded business documents, and FAQs provided by the business workspace.</li>
+                <li><strong>Usage &amp; Security Logs:</strong> Request metadata, IP addresses for admin audit trails, AI token telemetry, and webhook processing status logs.</li>
+            </ul>
+
+            <h2>2. How We Use Meta &amp; Customer Data</h2>
+            <p>
+                Data obtained through Meta Graph APIs (Facebook Login, Messenger, Instagram API, and WhatsApp Cloud API) is used strictly to deliver the features requested by the connected business:
+            </p>
+            <ul>
+                <li>Displaying and replying to customer messages inside the business's Unified Inbox.</li>
+                <li>Running business-configured AI reply suggestions, intent/sentiment detection, and automated workflows.</li>
+                <li>Publishing scheduled posts and reading engagement metrics authorized by the business in Content Studio.</li>
+                <li>Preventing fraud, enforcing messaging window compliance, and maintaining audit logs.</li>
+            </ul>
+            <p>
+                We <strong>never sell</strong> customer or Meta platform data to third parties and never use one business's private data to respond for another business.
+            </p>
+
+            <h2>3. Tenant Data Isolation &amp; Security</h2>
+            <ul>
+                <li><strong>Per-Business Database Schema Isolation:</strong> Each approved business operates inside its own dedicated PostgreSQL schema (<code>tenant_&lt;id&gt;</code>) separating contacts, conversations, CRM records, and knowledge base files.</li>
+                <li><strong>Encryption at Rest &amp; In Transit:</strong> All traffic uses HTTPS/TLS. OAuth access tokens, WhatsApp tokens, and AI API keys are encrypted at rest using AES-128 Fernet encryption before storage.</li>
+                <li><strong>Webhook Verification:</strong> Inbound Meta webhooks are verified via HMAC-SHA256 (<code>X-Hub-Signature-256</code>) against the app secret.</li>
+            </ul>
+
+            <h2>4. AI Processing &amp; Third-Party Subprocessors</h2>
+            <p>
+                When AI features are enabled by a business, relevant conversation snippets and business knowledge context are transmitted securely to the configured AI inference provider (such as OpenAI, Google Gemini, Groq, or OpenRouter) solely to generate classification or reply drafts. We also rely on standard cloud hosting, PostgreSQL database infrastructure, and transactional email services strictly to operate the service.
+            </p>
+
+            <h2>5. Data Retention &amp; Revoking Channel Access</h2>
+            <p>
+                Business workspaces retain their operational records while active. A business administrator may disconnect any Facebook Page, Instagram account, or WhatsApp number at any time from <strong>Integrations &rarr; Connected Accounts</strong>, or remove the app from their Facebook Business Integrations settings, which stops further webhook synchronization and invalidates stored channel usage.
+            </p>
+
+            <h2 id="data-deletion">6. User Data Deletion Instructions</h2>
+            <p>
+                You may request deletion of your data or connected Meta integration data at any time using any of the following methods:
+            </p>
+            <ol>
+                <li><strong>Disconnect inside {{ ps.platform_name|default:"SocialReach AI" }}:</strong> Go to <em>Business Dashboard &rarr; Integrations &rarr; Connected Accounts</em> and disconnect your Facebook Page or Instagram account.</li>
+                <li><strong>Remove App via Facebook:</strong> Open your Facebook account &rarr; <em>Settings &amp; Privacy &rarr; Settings &rarr; Business Integrations</em>, select <strong>{{ ps.platform_name|default:"SocialReach AI" }}</strong>, and click <strong>Remove</strong>.</li>
+                <li><strong>Permanent Workspace &amp; Schema Deletion:</strong> Business owners or Super Admins can permanently delete a business workspace and drop its entire isolated PostgreSQL schema (<code>CASCADE</code>) along with uploaded media and owner account records, or email our support team directly:
+                    {% if ps.support_email %}
+                        <a href="mailto:{{ ps.support_email }}">{{ ps.support_email }}</a>.
+                    {% else %}
+                        via the platform support contact listed on our homepage.
+                    {% endif %}
+                </li>
+            </ol>
+
+            <h2>7. Contact Information</h2>
+            <p class="mb-0">
+                For privacy questions, compliance requests, or data deletion inquiries, please contact
+                {% if ps.support_email %}
+                    <a href="mailto:{{ ps.support_email }}" class="fw-semibold">{{ ps.support_email }}</a>.
+                {% else %}
+                    the {{ ps.platform_name|default:"SocialReach AI" }} administrator via our platform support channel.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 text-white" style="background: #0f172a;">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <div>&copy; {{ ps.platform_name|default:"SocialReach AI" }} &mdash; Multi-Tenant AI Engagement &amp; Growth SaaS</div>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <a href="{% url 'privacy_policy' %}" class="text-white text-decoration-none">Privacy Policy</a>
+            <a href="{% url 'terms_of_service' %}" class="text-white-50 text-decoration-none">Terms of Service</a>
+            <a href="{% url 'privacy_policy' %}#data-deletion" class="text-white-50 text-decoration-none">Data Deletion</a>
+            {% if ps.support_email %}<span class="text-white-50">Support: {{ ps.support_email }}</span>{% endif %}
+        </div>
+    </div>
+</footer>
+{% endblock %}

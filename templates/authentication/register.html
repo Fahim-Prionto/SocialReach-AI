@@ -87,7 +87,7 @@
     <div class="mb-4 form-check">
         <input type="checkbox" name="accept_terms" class="form-check-input {% if form.accept_terms.errors %}is-invalid{% endif %}" id="id_accept_terms" required>
         <label class="form-check-label small text-muted" for="id_accept_terms">
-            I agree to the <a href="#" class="text-decoration-none">Terms of Service</a> and <a href="#" class="text-decoration-none">Privacy Policy</a>
+            I agree to the <a href="{% url 'terms_of_service' %}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Terms of Service</a> and <a href="{% url 'privacy_policy' %}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">Privacy Policy</a>
         </label>
         {% for error in form.accept_terms.errors %}
             <div class="invalid-feedback">{{ error }}</div>

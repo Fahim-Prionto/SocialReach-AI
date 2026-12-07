@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Terms of Service — {{ ps.platform_name|default:"SocialReach AI" }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sr-legal-navbar {
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .sr-legal-hero {
+        background: linear-gradient(180deg, #f8faff 0%, #ffffff 100%);
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .sr-legal-card {
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 16px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+    }
+    .sr-legal-card h2 {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin-top: 1.75rem;
+        margin-bottom: 0.65rem;
+    }
+    .sr-legal-card h2:first-child {
+        margin-top: 0;
+    }
+    .sr-legal-card p, .sr-legal-card li {
+        color: #475569;
+        font-size: 0.95rem;
+        line-height: 1.7;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<nav class="navbar navbar-expand-lg sr-legal-navbar sticky-top">
+    <div class="container py-2">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="{% url 'home' %}">
+            <span class="rounded-3 d-inline-flex align-items-center justify-content-center text-white" style="width:34px;height:34px;background:linear-gradient(135deg,#4f46e5,#7c3aed);">
+                <i class="fa-solid fa-bolt-lightning"></i>
+            </span>
+            <span>{{ ps.platform_name|default:"SocialReach AI" }}</span>
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'privacy_policy' %}" class="btn btn-sm btn-link text-decoration-none text-secondary fw-medium">Privacy Policy</a>
+            <a href="{% url 'login' %}" class="btn btn-sm btn-outline-secondary rounded-3 px-3">Sign In</a>
+            <a href="{% url 'register' %}" class="btn btn-sm btn-primary rounded-3 px-3">Get Started</a>
+        </div>
+    </div>
+</nav>
+
+<section class="sr-legal-hero py-5">
+    <div class="container" style="max-width: 880px;">
+        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 mb-3">
+            <i class="fa-solid fa-file-contract me-1"></i>Platform Agreement
+        </span>
+        <h1 class="fw-bold text-dark mb-2">Terms of Service</h1>
+        <p class="text-muted mb-0">
+            Last updated: December 7, 2026 &middot; Governs your use of {{ ps.platform_name|default:"SocialReach AI" }}.
+        </p>
+    </div>
+</section>
+
+<section class="py-5 bg-white">
+    <div class="container" style="max-width: 880px;">
+        <div class="card sr-legal-card p-4 p-md-5 bg-white">
+            <h2>1. Acceptance of Terms</h2>
+            <p>
+                By creating a business workspace, connecting social messaging channels, or using {{ ps.platform_name|default:"SocialReach AI" }} (the "Service"), you agree to be bound by these Terms of Service and our <a href="{% url 'privacy_policy' %}">Privacy Policy</a>. If you register on behalf of a company or organization, you represent that you have authority to bind that entity.
+            </p>
+
+            <h2>2. Business Accounts &amp; Approval</h2>
+            <ul>
+                <li>You must provide accurate registration details and maintain the confidentiality of your login credentials.</li>
+                <li>Platform administrators may require approval and active subscription verification before enabling full workspace access and isolated tenant resources.</li>
+                <li>You are responsible for all actions performed by team members invited into your business workspace.</li>
+            </ul>
+
+            <h2>3. Connected Meta, WhatsApp &amp; Third-Party Channels</h2>
+            <p>
+                When you connect Facebook Pages, Messenger, Instagram Professional accounts, or WhatsApp Business numbers, you agree to comply with all applicable Meta Platform Terms, WhatsApp Business Messaging Policies, opt-in/consent rules, and 24-hour customer service window limits. {{ ps.platform_name|default:"SocialReach AI" }} is not responsible for account restrictions or enforcement actions taken by Meta or third-party networks due to policy violations or spam.
+            </p>
+
+            <h2>4. AI Features &amp; Accuracy</h2>
+            <p>
+                Our AI Intelligence Engine provides automated message classification, reply suggestions, and optional auto-replies using your configured instructions and knowledge base. AI outputs may occasionally contain inaccuracies; you remain responsible for reviewing automated messaging behavior, configuring confidence thresholds, and maintaining appropriate human handover controls for sensitive customer requests.
+            </p>
+
+            <h2>5. Acceptable Use</h2>
+            <p>You agree not to use the Service to:</p>
+            <ul>
+                <li>Send unsolicited bulk messages, spam, phishing, or unlawful/harmful content.</li>
+                <li>Attempt to bypass tenant isolation, rate limits, authentication checks, or subscription quotas.</li>
+                <li>Upload malware, infringing content, or data you do not have legal rights to process.</li>
+            </ul>
+
+            <h2>6. Subscriptions, Quotas &amp; Billing</h2>
+            <p>
+                Paid features, team seats, channel connections, and monthly quotas are governed by your selected subscription plan. Plan upgrades take effect upon payment confirmation. Unpaid, expired, or suspended workspaces may have messaging, campaign dispatch, or publishing features restricted until resolved.
+            </p>
+
+            <h2>7. Suspension &amp; Termination</h2>
+            <p>
+                We reserve the right to suspend or terminate workspaces that violate these Terms, abuse messaging APIs, or pose security risks to the platform. You may stop using the Service and request deletion of your workspace and isolated database schema at any time as outlined in our <a href="{% url 'privacy_policy' %}#data-deletion">Data Deletion Instructions</a>.
+            </p>
+
+            <h2>8. Disclaimer &amp; Limitation of Liability</h2>
+            <p>
+                The Service is provided on an "as is" and "as available" basis without warranties of any kind. To the maximum extent permitted by law, {{ ps.platform_name|default:"SocialReach AI" }} and its operators shall not be liable for indirect, incidental, consequential, or lost-profit damages arising out of third-party API outages (including Meta or AI provider downtime), messaging delays, or your configuration of automated workflows.
+            </p>
+
+            <h2>9. Contact</h2>
+            <p class="mb-0">
+                Questions regarding these Terms may be directed to
+                {% if ps.support_email %}
+                    <a href="mailto:{{ ps.support_email }}" class="fw-semibold">{{ ps.support_email }}</a>.
+                {% else %}
+                    the {{ ps.platform_name|default:"SocialReach AI" }} support team.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 text-white" style="background: #0f172a;">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+        <div>&copy; {{ ps.platform_name|default:"SocialReach AI" }} &mdash; Multi-Tenant AI Engagement &amp; Growth SaaS</div>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <a href="{% url 'privacy_policy' %}" class="text-white-50 text-decoration-none">Privacy Policy</a>
+            <a href="{% url 'terms_of_service' %}" class="text-white text-decoration-none">Terms of Service</a>
+            <a href="{% url 'privacy_policy' %}#data-deletion" class="text-white-50 text-decoration-none">Data Deletion</a>
+            {% if ps.support_email %}<span class="text-white-50">Support: {{ ps.support_email }}</span>{% endif %}
+        </div>
+    </div>
+</footer>
+{% endblock %}

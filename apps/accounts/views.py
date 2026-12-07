@@ -54,6 +54,20 @@ def public_pricing_view(request):
     return _render_landing(request)
 
 
+def privacy_policy_view(request):
+    """Public Privacy Policy & Meta Data Deletion instructions page."""
+    from apps.superadmin.models import PlatformSettings
+
+    return render(request, "public/privacy_policy.html", {"ps": PlatformSettings.get_solo()})
+
+
+def terms_of_service_view(request):
+    """Public Terms of Service page."""
+    from apps.superadmin.models import PlatformSettings
+
+    return render(request, "public/terms_of_service.html", {"ps": PlatformSettings.get_solo()})
+
+
 # ---------------------------------------------------------------------------
 # Auth views
 # ---------------------------------------------------------------------------

@@ -389,7 +389,12 @@
 <footer class="py-4 text-white" style="background: #0f172a;">
     <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small">
         <div>&copy; {{ ps.platform_name }} &mdash; Multi-Tenant AI Engagement &amp; Growth SaaS</div>
-        <div class="text-white-50">{% if ps.support_email %}Support: {{ ps.support_email }}{% endif %}</div>
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <a href="{% url 'privacy_policy' %}" class="text-white-50 text-decoration-none">Privacy Policy</a>
+            <a href="{% url 'terms_of_service' %}" class="text-white-50 text-decoration-none">Terms of Service</a>
+            <a href="{% url 'privacy_policy' %}#data-deletion" class="text-white-50 text-decoration-none">Data Deletion</a>
+            {% if ps.support_email %}<span class="text-white-50">Support: {{ ps.support_email }}</span>{% endif %}
+        </div>
     </div>
 </footer>
 {% endblock %}
