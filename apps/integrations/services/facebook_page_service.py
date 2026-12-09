@@ -247,6 +247,7 @@ class FacebookPageService:
         Page via Meta Graph API (``/{page_id}/conversations``) into the tenant schema.
         Useful when webhooks were delayed, unsubscribed, or queued without a worker.
         """
+        from datetime import timedelta
         from django.utils.dateparse import parse_datetime
         from apps.businesses.schema_manager import tenant_schema_context
         from apps.contacts.models import Contact
@@ -318,6 +319,7 @@ class FacebookPageService:
                 latest_dt = conv.last_message_at
                 latest_preview = conv.last_message_preview
                 new_inbound = 0
+                latest_synced_inbound_msg = None
 
                 for m in raw_msgs:
                     mid = str(m.get('id', '')).strip()
@@ -349,6 +351,8 @@ class FacebookPageService:
                         continue
 
                     msg_dt = parse_datetime(m.get('created_time', '') or '') or timezone.now()
+                    if timezone.is_naive(msg_dt):
+                        msg_dt = timezone.make_aware(msg_dt)
                     msg = Message.objects.create(
                         business=conn.business,
                         conversation=conv,
@@ -366,6 +370,10 @@ class FacebookPageService:
                     synced_msgs += 1
                     if not is_outbound:
                         new_inbound += 1
+                        latest_synced_inbound_msg = (msg, msg_dt)
+                    else:
+                        # An outbound reply came after any earlier inbound message
+                        latest_synced_inbound_msg = None
 
                     if latest_dt is None or msg_dt >= latest_dt:
                         latest_dt = msg_dt
@@ -380,5 +388,14 @@ class FacebookPageService:
                         update_data['unread_count'] = conv.unread_count + new_inbound
                         update_data['status'] = Conversation.Status.OPEN
                     Conversation.objects.filter(pk=conv.pk).update(**update_data)
+
+                if latest_synced_inbound_msg is not None:
+                    msg_obj, msg_dt = latest_synced_inbound_msg
+                    if msg_obj.text_content and (timezone.now() - msg_dt) < timedelta(hours=24):
+                        try:
+                            from apps.ai_assistant.tasks import dispatch_inbound_ai_task
+                            dispatch_inbound_ai_task(msg_obj.pk)
+                        except Exception as ai_exc:
+                            logger.warning("AI hook skipped for synced Messenger msg #%d: %s", msg_obj.pk, ai_exc)
 
         return {'conversations_created': synced_convs, 'messages_synced': synced_msgs}

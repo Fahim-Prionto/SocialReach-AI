@@ -922,7 +922,10 @@ function escHtml(str) {
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+let isSyncing = false;
 async function syncInbox(silent = false) {
+  if (isSyncing) return;
+  isSyncing = true;
   const btn = document.getElementById('syncInboxBtn');
   if (btn && !silent) {
     btn.disabled = true;
@@ -942,6 +945,7 @@ async function syncInbox(silent = false) {
   } catch (e) {
     if (!silent) alert('Sync failed: ' + e.message);
   } finally {
+    isSyncing = false;
     if (btn && !silent) {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-rotate me-1"></i>Sync';
@@ -953,6 +957,7 @@ document.getElementById('syncInboxBtn')?.addEventListener('click', () => syncInb
 
 loadConversations();
 syncInbox(true);
+setInterval(() => syncInbox(true), 15000);
 startPolling();
 </script>
 {% endblock %}
