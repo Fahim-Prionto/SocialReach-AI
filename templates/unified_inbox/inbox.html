@@ -203,7 +203,12 @@
     <div class="p-3 border-bottom bg-white">
       <div class="d-flex align-items-center justify-content-between mb-2">
         <span class="fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Conversations</span>
-        <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary" id="convCountBadge">0</span>
+        <div class="d-flex align-items-center gap-1">
+          <button type="button" id="syncInboxBtn" class="btn btn-xs btn-outline-primary py-0 px-2" title="Sync messages from connected pages">
+            <i class="fa-solid fa-rotate me-1"></i>Sync
+          </button>
+          <span class="badge rounded-pill bg-primary bg-opacity-10 text-primary" id="convCountBadge">0</span>
+        </div>
       </div>
       <div class="input-group input-group-sm inbox-search-box px-2 mb-2">
         <span class="input-group-text bg-transparent border-0 text-muted pe-1"><i class="fa-solid fa-magnifying-glass"></i></span>
@@ -364,6 +369,7 @@
 <script>
 const API = {
   conversations: '/business/inbox/api/conversations/',
+  sync:          '/business/inbox/api/sync/',
   messages: (id) => `/business/inbox/api/conversations/${id}/messages/`,
   send:     (id) => `/business/inbox/api/conversations/${id}/send/`,
   status:   (id) => `/business/inbox/api/conversations/${id}/status/`,
@@ -916,7 +922,37 @@ function escHtml(str) {
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+async function syncInbox(silent = false) {
+  const btn = document.getElementById('syncInboxBtn');
+  if (btn && !silent) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-xs me-1"></span>Syncing';
+  }
+  try {
+    const res = await apiPost(API.sync, {});
+    if ((res.messages_synced || 0) > 0 || (res.webhooks_processed || 0) > 0 || (res.conversations_created || 0) > 0) {
+      await loadConversations();
+      if (activeConvId) await loadMessages(activeConvId);
+    } else if (!silent) {
+      await loadConversations();
+    }
+    if (!silent && res.errors && res.errors.length) {
+      alert('Sync note: ' + res.errors.join('\n'));
+    }
+  } catch (e) {
+    if (!silent) alert('Sync failed: ' + e.message);
+  } finally {
+    if (btn && !silent) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-rotate me-1"></i>Sync';
+    }
+  }
+}
+
+document.getElementById('syncInboxBtn')?.addEventListener('click', () => syncInbox(false));
+
 loadConversations();
+syncInbox(true);
 startPolling();
 </script>
 {% endblock %}

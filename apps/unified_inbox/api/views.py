@@ -321,3 +321,79 @@ class ConversationAIHandoverView(APIView):
             'handover_at': state.handover_at,
         })
 
+
+class SyncInboxView(APIView):
+    """POST /business/inbox/api/sync/ — Flush pending Meta webhook events and sync Page messages."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from apps.businesses.schema_manager import tenant_schema_context
+        from apps.integrations.services.facebook_page_service import FacebookPageService
+        from apps.integrations.services.meta_webhook_service import MetaWebhookService
+        from apps.unified_inbox.models import WebhookEvent
+
+        business = _get_business(request)
+        if not business:
+            return Response({'detail': 'No business selected.'}, status=400)
+
+        fb_conns = list(
+            ChannelConnection.objects.filter(
+                business=business,
+                channel_type=ChannelConnection.ChannelType.FACEBOOK,
+                status=ChannelConnection.Status.CONNECTED,
+            )
+        )
+        ig_ids = set(
+            ChannelConnection.objects.filter(
+                business=business,
+                channel_type=ChannelConnection.ChannelType.INSTAGRAM,
+                status=ChannelConnection.Status.CONNECTED,
+            ).values_list('external_account_id', flat=True)
+        )
+        owned_external_ids = {str(c.external_account_id) for c in fb_conns if c.external_account_id} | {str(x) for x in ig_ids if x}
+
+        webhooks_processed = 0
+        conversations_created = 0
+        messages_synced = 0
+        errors: list[str] = []
+
+        # 1. Process any pending/failed Meta WebhookEvents belonging to this business
+        with tenant_schema_context('public'):
+            pending_events = list(
+                WebhookEvent.objects.filter(
+                    provider='meta',
+                    processing_status__in=[
+                        WebhookEvent.Status.RECEIVED,
+                        WebhookEvent.Status.FAILED,
+                    ],
+                ).order_by('received_at')[:30]
+            )
+            for ev in pending_events:
+                matches_business = (ev.business_id == business.pk)
+                if not matches_business and ev.business_id is None and owned_external_ids:
+                    entry_ids = {str(e.get('id', '')) for e in (ev.payload or {}).get('entry', []) if isinstance(e, dict)}
+                    matches_business = bool(entry_ids & owned_external_ids)
+                if not matches_business:
+                    continue
+                try:
+                    MetaWebhookService.process_webhook_event(ev)
+                    webhooks_processed += 1
+                except Exception as exc:
+                    errors.append(f"Webhook #{ev.pk}: {exc}")
+
+        # 2. Pull recent Messenger conversations directly via Graph API for connected Pages
+        for conn in fb_conns:
+            try:
+                res = FacebookPageService.sync_page_conversations(conn)
+                conversations_created += res.get('conversations_created', 0)
+                messages_synced += res.get('messages_synced', 0)
+            except Exception as exc:
+                errors.append(f"{conn.display_name}: {exc}")
+
+        return Response({
+            'webhooks_processed': webhooks_processed,
+            'conversations_created': conversations_created,
+            'messages_synced': messages_synced,
+            'errors': errors,
+        })
+

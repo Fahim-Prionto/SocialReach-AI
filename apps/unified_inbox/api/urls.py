@@ -3,6 +3,7 @@ from apps.unified_inbox.api import views
 
 urlpatterns = [
     path('conversations/', views.ConversationListView.as_view(), name='api_conversation_list'),
+    path('sync/', views.SyncInboxView.as_view(), name='api_sync_inbox'),
     path('conversations/<int:conversation_id>/', views.ConversationDetailView.as_view(), name='api_conversation_detail'),
     path('conversations/<int:conversation_id>/messages/', views.MessageListView.as_view(), name='api_message_list'),
     path('conversations/<int:conversation_id>/send/', views.SendMessageView.as_view(), name='api_send_message'),

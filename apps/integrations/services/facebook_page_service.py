@@ -239,3 +239,146 @@ class FacebookPageService:
         conn.mark_disconnected()
         conn.save(update_fields=['status', 'updated_at'])
         logger.info("ChannelConnection #%d (FB Page %s) disconnected.", conn.pk, conn.external_account_id)
+
+    @classmethod
+    def sync_page_conversations(cls, conn: ChannelConnection, limit: int = 20) -> dict[str, int]:
+        """
+        Pull recent Messenger conversations and messages for a connected Facebook
+        Page via Meta Graph API (``/{page_id}/conversations``) into the tenant schema.
+        Useful when webhooks were delayed, unsubscribed, or queued without a worker.
+        """
+        from django.utils.dateparse import parse_datetime
+        from apps.businesses.schema_manager import tenant_schema_context
+        from apps.contacts.models import Contact
+        from apps.unified_inbox.models import Conversation, Message
+
+        page_token = conn.get_access_token()
+        page_id = str(conn.external_account_id or '').strip()
+        if not page_token or not page_id:
+            raise ValueError("Missing Facebook Page ID or access token.")
+
+        client = MetaBaseClient(access_token=page_token)
+        resp = client.request(
+            'GET',
+            f"{page_id}/conversations",
+            params={
+                'fields': 'id,updated_time,participants,messages.limit(20){id,message,from,to,created_time,attachments}',
+                'limit': limit,
+            },
+        )
+        raw_convs = resp.get('data', []) or []
+
+        synced_convs = 0
+        synced_msgs = 0
+
+        with tenant_schema_context(conn.business):
+            for conv_data in raw_convs:
+                participants = (conv_data.get('participants') or {}).get('data', []) or []
+                customer = next((p for p in participants if str(p.get('id', '')) != page_id), None)
+                if not customer:
+                    continue
+
+                psid = str(customer.get('id', '')).strip()
+                if not psid:
+                    continue
+                customer_name = (customer.get('name') or '').strip()
+
+                psid_tag = f"psid:{psid}"
+                contact = Contact.objects.filter(
+                    business=conn.business,
+                    source=Contact.Source.FACEBOOK,
+                    notes__contains=psid_tag,
+                ).first()
+
+                if not contact:
+                    contact = Contact.objects.create(
+                        business=conn.business,
+                        full_name=customer_name or f"Facebook User {psid[-4:]}",
+                        source=Contact.Source.FACEBOOK,
+                        status=Contact.Status.NEW,
+                        notes=f"Facebook Messenger Contact\n{psid_tag}",
+                    )
+                elif customer_name and contact.full_name.startswith("Facebook User "):
+                    contact.full_name = customer_name
+                    contact.save(update_fields=['full_name', 'updated_at'])
+
+                conv, conv_created = Conversation.objects.get_or_create(
+                    business=conn.business,
+                    channel_connection=conn,
+                    contact=contact,
+                    defaults={
+                        'channel_type': ChannelConnection.ChannelType.FACEBOOK,
+                        'status': Conversation.Status.OPEN,
+                    },
+                )
+                if conv_created:
+                    synced_convs += 1
+
+                raw_msgs = list(reversed((conv_data.get('messages') or {}).get('data', []) or []))
+                latest_dt = conv.last_message_at
+                latest_preview = conv.last_message_preview
+                new_inbound = 0
+
+                for m in raw_msgs:
+                    mid = str(m.get('id', '')).strip()
+                    if not mid:
+                        continue
+                    if Message.objects.filter(external_message_id=mid, business=conn.business).exists():
+                        continue
+
+                    from_id = str((m.get('from') or {}).get('id', '')).strip()
+                    is_outbound = (from_id == page_id)
+                    text_content = (m.get('message') or '').strip()
+
+                    media_url = ''
+                    msg_type = Message.MessageType.TEXT
+                    attachments = (m.get('attachments') or {}).get('data', []) or []
+                    if attachments:
+                        att = attachments[0]
+                        if att.get('image_data', {}).get('url'):
+                            media_url = att['image_data']['url']
+                            msg_type = Message.MessageType.IMAGE
+                        elif att.get('video_data', {}).get('url'):
+                            media_url = att['video_data']['url']
+                            msg_type = Message.MessageType.VIDEO
+                        elif att.get('file_url'):
+                            media_url = att['file_url']
+                            msg_type = Message.MessageType.DOCUMENT
+
+                    if not text_content and not media_url:
+                        continue
+
+                    msg_dt = parse_datetime(m.get('created_time', '') or '') or timezone.now()
+                    msg = Message.objects.create(
+                        business=conn.business,
+                        conversation=conv,
+                        external_message_id=mid,
+                        sender_type=Message.SenderType.TEAM_MEMBER if is_outbound else Message.SenderType.CONTACT,
+                        sender_contact=None if is_outbound else contact,
+                        direction=Message.Direction.OUTBOUND if is_outbound else Message.Direction.INBOUND,
+                        message_type=msg_type,
+                        text_content=text_content,
+                        media_url=media_url,
+                        delivery_status=Message.DeliveryStatus.SENT if is_outbound else Message.DeliveryStatus.RECEIVED,
+                        raw_payload=m,
+                    )
+                    Message.objects.filter(pk=msg.pk).update(created_at=msg_dt)
+                    synced_msgs += 1
+                    if not is_outbound:
+                        new_inbound += 1
+
+                    if latest_dt is None or msg_dt >= latest_dt:
+                        latest_dt = msg_dt
+                        latest_preview = (text_content[:252] + '...') if len(text_content) > 255 else (text_content or f"[{msg_type}]")
+
+                if new_inbound > 0 or (latest_dt and latest_dt != conv.last_message_at):
+                    update_data: dict[str, Any] = {
+                        'last_message_at': latest_dt or timezone.now(),
+                        'last_message_preview': latest_preview or '[Facebook Message]',
+                    }
+                    if new_inbound > 0:
+                        update_data['unread_count'] = conv.unread_count + new_inbound
+                        update_data['status'] = Conversation.Status.OPEN
+                    Conversation.objects.filter(pk=conv.pk).update(**update_data)
+
+        return {'conversations_created': synced_convs, 'messages_synced': synced_msgs}

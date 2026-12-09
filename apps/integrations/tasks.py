@@ -180,24 +180,12 @@ def dispatch_meta_webhook_event(event_id: int) -> None:
     except Exception as exc:
         broker_url = getattr(settings, 'CELERY_BROKER_URL', '')
         sanitized_broker = broker_url.split('@')[-1] if '@' in broker_url else broker_url
-        logger.critical(
-            "CELERY BROKER CONNECTION FAILED: Unable to dispatch Meta WebhookEvent #%d to broker (%s): %s. "
-            "Ensure Redis is running and CELERY_BROKER_URL is properly configured. "
-            "In local dev only, set WEBHOOK_QUEUE_BACKEND=sync in .env.",
+        logger.warning(
+            "CELERY BROKER UNREACHABLE for Meta WebhookEvent #%d (%s): %s. "
+            "Falling back to synchronous processing so no customer message is lost.",
             event_id, sanitized_broker, exc,
         )
-        # Check if in development mode
-        if settings.DEBUG:
-            logger.warning("DEBUG=True detected: falling back to synchronous execution for development.")
-            _execute_process_meta_webhook(event_id)
-        else:
-            try:
-                ev = WebhookEvent.objects.get(pk=event_id)
-                ev.last_error = f"Celery broker unreachable: {exc}"
-                ev.save(update_fields=['last_error'])
-            except Exception:
-                pass
-            raise
+        _execute_process_meta_webhook(event_id)
 
 
 def dispatch_whatsapp_webhook_event(event_id: int) -> None:
@@ -217,20 +205,9 @@ def dispatch_whatsapp_webhook_event(event_id: int) -> None:
     except Exception as exc:
         broker_url = getattr(settings, 'CELERY_BROKER_URL', '')
         sanitized_broker = broker_url.split('@')[-1] if '@' in broker_url else broker_url
-        logger.critical(
-            "CELERY BROKER CONNECTION FAILED: Unable to dispatch WhatsApp WebhookEvent #%d to broker (%s): %s. "
-            "Ensure Redis is running and CELERY_BROKER_URL is properly configured. "
-            "In local dev only, set WEBHOOK_QUEUE_BACKEND=sync in .env.",
+        logger.warning(
+            "CELERY BROKER UNREACHABLE for WhatsApp WebhookEvent #%d (%s): %s. "
+            "Falling back to synchronous processing so no customer message is lost.",
             event_id, sanitized_broker, exc,
         )
-        if settings.DEBUG:
-            logger.warning("DEBUG=True detected: falling back to synchronous execution for development.")
-            _execute_process_whatsapp_webhook(event_id)
-        else:
-            try:
-                ev = WebhookEvent.objects.get(pk=event_id)
-                ev.last_error = f"Celery broker unreachable: {exc}"
-                ev.save(update_fields=['last_error'])
-            except Exception:
-                pass
-            raise
+        _execute_process_whatsapp_webhook(event_id)
