@@ -1,0 +1,107 @@
+{% extends "base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Connect Facebook Page (Token) — SocialReach AI{% endblock %}
+{% block page_title %}Connect Facebook Page via Token{% endblock %}
+{% block breadcrumb_item %}Connect Facebook Page{% endblock %}
+
+{% block dashboard_content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-transparent border-0 pt-4 px-4">
+        <div class="d-flex align-items-center gap-3">
+          <div class="rounded-circle d-flex align-items-center justify-content-center text-white"
+               style="width:48px;height:48px;background:linear-gradient(135deg,#1877F2,#0d47a1);">
+            <i class="fa-brands fa-facebook-f fs-5"></i>
+          </div>
+          <div>
+            <h5 class="fw-bold mb-0">Connect Facebook Page with Access Token</h5>
+            <p class="text-muted small mb-0">Works immediately even while Meta Business Verification or App Review is pending.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body p-4">
+        {% if messages %}
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+
+        <form method="post" autocomplete="off" novalidate>
+          {% csrf_token %}
+
+          <div class="mb-3">
+            <label for="{{ form.page_access_token.id_for_label }}" class="form-label fw-semibold">
+              {{ form.page_access_token.label }}
+              <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">Required</span>
+            </label>
+            <div class="input-group">
+              {{ form.page_access_token }}
+              <button class="btn btn-outline-secondary" type="button" id="toggleFbToken" title="Show/Hide Token">
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+            <div class="form-text">{{ form.page_access_token.help_text }}</div>
+            {% if form.page_access_token.errors %}
+              <div class="invalid-feedback d-block">{{ form.page_access_token.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="row g-3 mb-4">
+            <div class="col-md-6">
+              <label for="{{ form.page_id.id_for_label }}" class="form-label fw-semibold">
+                {{ form.page_id.label }}
+              </label>
+              {{ form.page_id }}
+              <div class="form-text">{{ form.page_id.help_text }}</div>
+            </div>
+            <div class="col-md-6">
+              <label for="{{ form.display_name.id_for_label }}" class="form-label fw-semibold">
+                {{ form.display_name.label }}
+              </label>
+              {{ form.display_name }}
+              <div class="form-text">{{ form.display_name.help_text }}</div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary fw-semibold px-4">
+              <i class="fa-solid fa-plug me-1"></i>Verify &amp; Connect Page
+            </button>
+            <a href="{% url 'business_integrations' %}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm bg-light">
+      <div class="card-body p-4 small text-muted">
+        <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-circle-info text-primary me-1"></i>How to get your Page Access Token</h6>
+        <ol class="mb-0 ps-3">
+          <li class="mb-1"><strong>Option 1 (Permanent Token):</strong> In <strong>Meta Business Suite &rarr; Settings &rarr; Users &rarr; System Users</strong>, assign your Facebook Page to a System User and click <strong>Generate New Token</strong> with <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_metadata</code>, and <code>pages_messaging</code>.</li>
+          <li><strong>Option 2 (Quick Testing):</strong> Open <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Meta Graph API Explorer</a>, select your Meta App, switch <em>User or Page</em> to your <strong>Facebook Page</strong>, and copy the generated token here.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('toggleFbToken');
+  var inp = document.getElementById('{{ form.page_access_token.id_for_label }}');
+  if (btn && inp) {
+    btn.addEventListener('click', function () {
+      var hidden = inp.type === 'password';
+      inp.type = hidden ? 'text' : 'password';
+      btn.innerHTML = hidden ? '<i class="fa-regular fa-eye-slash"></i>' : '<i class="fa-regular fa-eye"></i>';
+    });
+  }
+})();
+</script>
+{% endblock %}
+

@@ -25,7 +25,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.decorators import business_access_required
-from apps.integrations.forms import WhatsAppConnectionForm
+from apps.integrations.forms import FacebookManualConnectForm, WhatsAppConnectionForm
 from apps.integrations.models import ChannelConnection, OAuthState
 from apps.integrations.permissions import can_manage_integrations, integration_management_required
 from apps.integrations.services.facebook_oauth_service import FacebookOAuthService
@@ -146,6 +146,56 @@ def facebook_connect(request: HttpRequest) -> HttpResponse:
         logger.error("Facebook connect initialization error: %s", exc)
         messages.error(request, f"Could not initiate Facebook connection: {exc}")
         return redirect('business_integrations')
+
+
+@login_required
+@business_access_required
+@integration_management_required
+@require_http_methods(["GET", "POST"])
+def facebook_manual_connect(request: HttpRequest) -> HttpResponse:
+    """
+    Allows connecting a Facebook Page directly using a Page Access Token or
+    System User token (works even while Meta Business Verification is in review).
+    """
+    business = request.current_business
+    if request.method == 'POST':
+        form = FacebookManualConnectForm(request.POST)
+        if form.is_valid():
+            try:
+                conn = FacebookPageService.connect_page_from_token(
+                    business=business,
+                    raw_token=form.cleaned_data['page_access_token'],
+                    page_id=form.cleaned_data.get('page_id', ''),
+                    display_name=form.cleaned_data.get('display_name', ''),
+                )
+                sub_err = conn.metadata.get('last_subscription_error')
+                if conn.status == ChannelConnection.Status.CONNECTED:
+                    messages.success(
+                        request,
+                        f"Connected Facebook Page '{conn.display_name}' ({conn.external_account_id}) and subscribed webhooks.",
+                    )
+                else:
+                    messages.warning(
+                        request,
+                        f"Saved Page '{conn.display_name}' ({conn.external_account_id}), but webhook subscription needs attention: {sub_err}",
+                    )
+                return redirect('connected_accounts')
+            except Exception as exc:
+                logger.warning("Manual Facebook Page connect failed for %s: %s", business.slug, exc)
+                messages.error(request, f"Could not connect Facebook Page: {exc}")
+    else:
+        form = FacebookManualConnectForm()
+
+    return render(request, 'integrations/facebook_manual_connect.html', {
+        'business': business,
+        'form': form,
+        'page_title': 'Connect Facebook Page (Token)',
+        'breadcrumb': [
+            {'label': 'Dashboard', 'url': 'business_dashboard'},
+            {'label': 'Integrations', 'url': 'business_integrations'},
+            {'label': 'Connect Facebook Page via Token', 'url': None},
+        ],
+    })
 
 
 @login_required

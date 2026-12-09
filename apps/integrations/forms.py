@@ -61,6 +61,44 @@ class WhatsAppConnectionForm(forms.Form):
         ),
     )
 
+
+class FacebookManualConnectForm(forms.Form):
+    """
+    Allows connecting a Facebook Page directly with a Page Access Token (or System
+    User token) without waiting for Meta OAuth App Review / Business Verification.
+    """
+
+    page_access_token = forms.CharField(
+        label='Facebook Page Access Token',
+        help_text=(
+            'Paste your Page Access Token from Meta Business Suite (System Users) or Graph API Explorer. '
+            'Stored encrypted at rest.'
+        ),
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={
+                'class': 'form-control',
+                'placeholder': 'EAA...',
+                'autocomplete': 'new-password',
+                'data-lpignore': 'true',
+            },
+        ),
+    )
+    page_id = forms.CharField(
+        label='Facebook Page ID (Optional)',
+        max_length=100,
+        required=False,
+        help_text='Auto-detected from your token if left blank (required only if pasting a User/System token managing multiple pages).',
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Auto-detected from token', 'autocomplete': 'off'}),
+    )
+    display_name = forms.CharField(
+        label='Page Label (Optional)',
+        max_length=255,
+        required=False,
+        help_text='Auto-filled with your real Facebook Page Name if left blank.',
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Auto-filled from Facebook', 'autocomplete': 'off'}),
+    )
+
     def clean_access_token(self):
         token = self.cleaned_data.get('access_token', '').strip()
         if not token:

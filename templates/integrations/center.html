@@ -234,9 +234,27 @@
 
                     <div class="d-flex gap-2 mt-auto">
                         {% if user_can_manage %}
-                            <a href="{% url 'facebook_connect' %}" class="btn btn-sm btn-primary flex-grow-1 fw-semibold text-nowrap rounded-3">
-                                <i class="fa-brands fa-facebook-f me-1"></i>Connect Page
-                            </a>
+                            <div class="btn-group flex-grow-1">
+                                <button type="button" class="btn btn-sm btn-primary dropdown-toggle flex-grow-1 fw-semibold text-nowrap rounded-3" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="fa-brands fa-facebook-f me-1"></i>Connect Page
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow">
+                                    <li><h6 class="dropdown-header text-uppercase small fw-bold">Select Connection Method</h6></li>
+                                    <li>
+                                        <a class="dropdown-item py-2" href="{% url 'facebook_connect' %}">
+                                            <div class="fw-semibold"><i class="fa-brands fa-facebook text-primary me-2"></i>Facebook OAuth Login</div>
+                                            <div class="text-muted small">One-click login (requires Live App / Testers)</div>
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <a class="dropdown-item py-2" href="{% url 'facebook_manual_connect' %}">
+                                            <div class="fw-semibold"><i class="fa-solid fa-key text-success me-2"></i>Connect via Page Token</div>
+                                            <div class="text-muted small">Instant setup while Meta verification is in review</div>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
                         {% endif %}
                         <a href="{% url 'connected_accounts' %}?platform=FACEBOOK" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0 rounded-3">
                             Manage
@@ -288,9 +306,23 @@
 
                     <div class="d-flex gap-2 mt-auto">
                         {% if user_can_manage %}
-                            <a href="{% url 'facebook_connect' %}" class="btn btn-sm btn-info text-white flex-grow-1 fw-semibold text-nowrap rounded-3">
-                                <i class="fa-solid fa-plug me-1"></i>Authorize Messenger
-                            </a>
+                            <div class="btn-group flex-grow-1">
+                                <button type="button" class="btn btn-sm btn-info text-white dropdown-toggle flex-grow-1 fw-semibold text-nowrap rounded-3" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="fa-solid fa-plug me-1"></i>Authorize Messenger
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow">
+                                    <li>
+                                        <a class="dropdown-item py-2" href="{% url 'facebook_connect' %}">
+                                            <div class="fw-semibold"><i class="fa-brands fa-facebook text-primary me-2"></i>Facebook OAuth Login</div>
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item py-2" href="{% url 'facebook_manual_connect' %}">
+                                            <div class="fw-semibold"><i class="fa-solid fa-key text-success me-2"></i>Connect via Page Token</div>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
                         {% endif %}
                         <a href="{% url 'unified_inbox' %}" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0 rounded-3">
                             Open Inbox

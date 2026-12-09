@@ -8,6 +8,7 @@ urlpatterns = [
 
     # ─── Facebook & Messenger ────────────────────────────────────────────────
     path('facebook/connect/', views.facebook_connect, name='facebook_connect'),
+    path('facebook/manual/', views.facebook_manual_connect, name='facebook_manual_connect'),
     path('facebook/callback/', views.facebook_callback, name='facebook_callback'),
     path('facebook/pages/', views.facebook_page_select, name='facebook_page_select'),
     path('facebook/<int:pk>/verify/', views.facebook_verify, name='facebook_verify'),

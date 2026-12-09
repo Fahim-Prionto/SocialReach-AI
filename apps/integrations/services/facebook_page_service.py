@@ -88,6 +88,97 @@ class FacebookPageService:
         conn.save()
         return conn
 
+    @classmethod
+    def connect_page_from_token(
+        cls,
+        business: Business,
+        raw_token: str,
+        page_id: str = '',
+        display_name: str = '',
+    ) -> ChannelConnection:
+        """
+        Verify a manually supplied Page Access Token (or User/System User token)
+        against Meta Graph API, resolve Page ID/name/metadata automatically, and
+        persist + subscribe the Page connection.
+        """
+        token = (raw_token or '').strip()
+        target_page_id = (page_id or '').strip()
+        if not token:
+            raise ValueError("A Facebook Page Access Token is required.")
+
+        client = MetaBaseClient(access_token=token)
+        resolved_token = token
+        page_info: dict[str, Any] = {}
+
+        if target_page_id:
+            # First check if token is a User/System User token that exposes the Page's own token via /me/accounts
+            try:
+                accounts_resp = client.request(
+                    'GET',
+                    'me/accounts',
+                    params={'fields': 'id,name,category,access_token,picture{url},tasks', 'limit': 50},
+                )
+                for p in (accounts_resp.get('data', []) or []):
+                    if str(p.get('id', '')) == target_page_id:
+                        page_info = p
+                        if p.get('access_token'):
+                            resolved_token = p['access_token']
+                        break
+            except MetaAPIError:
+                pass
+
+            if not page_info:
+                page_info = client.request(
+                    'GET',
+                    target_page_id,
+                    params={'fields': 'id,name,category,picture{url}'},
+                )
+        else:
+            me_info = client.request(
+                'GET',
+                'me',
+                params={'fields': 'id,name,category,picture{url}'},
+            )
+            if me_info.get('category'):
+                page_info = me_info
+            else:
+                # Likely a User/System User token; inspect /me/accounts to extract the Page token
+                accounts_resp = client.request(
+                    'GET',
+                    'me/accounts',
+                    params={'fields': 'id,name,category,access_token,picture{url},tasks', 'limit': 25},
+                )
+                pages = accounts_resp.get('data', []) or []
+                if len(pages) == 1:
+                    page_info = pages[0]
+                    if page_info.get('access_token'):
+                        resolved_token = page_info['access_token']
+                elif len(pages) > 1:
+                    names = ', '.join(f"{p.get('name', 'Page')} ({p.get('id')})" for p in pages[:5])
+                    raise ValueError(
+                        f"This token manages multiple Pages ({names}). Please also enter the target Page ID."
+                    )
+                else:
+                    page_info = me_info
+
+        resolved_id = str(page_info.get('id') or target_page_id).strip()
+        if not resolved_id:
+            raise ValueError("Could not determine Facebook Page ID from the supplied token.")
+
+        resolved_name = (display_name or '').strip() or page_info.get('name') or f"Facebook Page {resolved_id}"
+        picture_url = page_info.get('picture', {}).get('data', {}).get('url', '')
+
+        return cls.connect_page(
+            business=business,
+            page_id=resolved_id,
+            page_name=resolved_name,
+            page_access_token=resolved_token,
+            category=page_info.get('category', ''),
+            picture_url=picture_url,
+            tasks=page_info.get('tasks', []),
+            scopes=['manual_page_token'],
+        )
+
     @staticmethod
     def subscribe_page_to_webhooks(page_id: str, page_access_token: str) -> tuple[bool, str]:
         """
