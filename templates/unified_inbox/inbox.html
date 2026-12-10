@@ -204,6 +204,11 @@
       <div class="d-flex align-items-center justify-content-between mb-2">
         <span class="fw-bold small text-uppercase text-muted" style="letter-spacing:.05em;">Conversations</span>
         <div class="d-flex align-items-center gap-1">
+          <a href="{% url 'business_ai_assistant' %}"
+             class="badge text-decoration-none {% if ai_settings.is_enabled and ai_settings.auto_reply_enabled %}bg-success-subtle text-success border border-success-subtle{% else %}bg-warning-subtle text-dark border border-warning-subtle{% endif %}"
+             title="Click to configure AI Auto-Reply">
+            {% if ai_settings.is_enabled and ai_settings.auto_reply_enabled %}Auto-Reply ON{% else %}Auto-Reply OFF{% endif %}
+          </a>
           <button type="button" id="syncInboxBtn" class="btn btn-xs btn-outline-primary py-0 px-2" title="Sync messages from connected pages">
             <i class="fa-solid fa-rotate me-1"></i>Sync
           </button>

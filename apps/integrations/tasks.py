@@ -211,3 +211,65 @@ def dispatch_whatsapp_webhook_event(event_id: int) -> None:
             event_id, sanitized_broker, exc,
         )
         _execute_process_whatsapp_webhook(event_id)
+
+
+def sync_all_connected_facebook_inboxes() -> dict[str, int]:
+    """
+    Flush pending Meta webhook events and sync recent Messenger conversations for every
+    approved, schema-provisioned business with a connected Facebook Page.
+    Safe to run from a 1-minute cron job (`manage.py sync_social_inbox`) or Celery Beat.
+    """
+    from apps.businesses.models import Business
+    from apps.businesses.schema_manager import tenant_schema_context
+    from apps.integrations.models import ChannelConnection
+    from apps.integrations.services.facebook_page_service import FacebookPageService
+    from apps.integrations.services.meta_webhook_service import MetaWebhookService
+
+    webhooks_processed = 0
+    messages_synced = 0
+    ai_triggered = 0
+
+    with tenant_schema_context('public'):
+        pending_events = list(
+            WebhookEvent.objects.filter(
+                provider='meta',
+                processing_status=WebhookEvent.Status.RECEIVED,
+            ).order_by('received_at')[:50]
+        )
+        for ev in pending_events:
+            try:
+                MetaWebhookService.process_webhook_event(ev)
+                webhooks_processed += 1
+            except Exception as exc:
+                logger.warning("Cron Meta WebhookEvent #%d failed: %s", ev.pk, exc)
+
+        fb_conns = list(
+            ChannelConnection.objects.filter(
+                channel_type=ChannelConnection.ChannelType.FACEBOOK,
+                status=ChannelConnection.Status.CONNECTED,
+                business__status=Business.Status.APPROVED,
+                business__is_active=True,
+                business__schema_provisioned=True,
+            ).select_related('business')
+        )
+
+    for conn in fb_conns:
+        try:
+            res = FacebookPageService.sync_page_conversations(conn, limit=15, retry_unreplied=False)
+            messages_synced += res.get('messages_synced', 0)
+            ai_triggered += res.get('ai_triggered', 0)
+        except Exception as exc:
+            logger.warning("Background FB sync failed for %s (%s): %s", conn.display_name, conn.external_account_id, exc)
+
+    return {
+        'webhooks_processed': webhooks_processed,
+        'messages_synced': messages_synced,
+        'ai_triggered': ai_triggered,
+    }
+
+
+if CELERY_INSTALLED:
+    @shared_task(ignore_result=True)
+    def sync_all_facebook_pages_task() -> dict[str, int]:
+        """Periodic Celery Beat task syncing connected Facebook Messenger inboxes."""
+        return sync_all_connected_facebook_inboxes()

@@ -273,6 +273,16 @@ class AIEngine:
                     latency_ms=reply_res.latency_ms,
                     success=True,
                 )
+        elif ai_settings.auto_reply_enabled and ai_state.mode == AIConversationState.ControlMode.AI_ACTIVE and not generation_failed and validation_reason:
+            cls._log_usage(
+                business=business,
+                conversation=conversation,
+                action_type=AIUsageLog.ActionType.AUTO_REPLY,
+                model=getattr(provider, 'model', 'gpt-4o-mini'),
+                tokens=0,
+                success=False,
+                error_msg=f"Auto-reply suppressed: {validation_reason}",
+            )
 
         # ── 5. Record Message Analysis Record ────────────────────────────────
         analysis = AIMessageAnalysis.objects.create(
@@ -501,6 +511,7 @@ class AIEngine:
             system_prompt=system_prompt,
             conversation_history=history,
             user_message=user_message,
+            max_tokens=800,
         )
 
     @classmethod

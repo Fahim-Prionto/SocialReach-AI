@@ -3,6 +3,7 @@ from django.shortcuts import render, redirect
 
 from apps.accounts.decorators import business_access_required
 from apps.accounts.middleware import get_current_business
+from apps.ai_assistant.models import BusinessAISettings
 from apps.integrations.models import ChannelConnection
 
 
@@ -23,10 +24,12 @@ def inbox_view(request):
     connections = ChannelConnection.objects.filter(
         business=business,
     ).order_by('channel_type', 'display_name')
+    ai_settings = BusinessAISettings.get_for_business(business)
 
     context = {
         'business': business,
         'connections': connections,
+        'ai_settings': ai_settings,
         'page_title': 'Unified Inbox',
     }
     return render(request, 'unified_inbox/inbox.html', context)

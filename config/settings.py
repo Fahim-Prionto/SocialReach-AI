@@ -311,6 +311,12 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': crontab(minute=5),
         'options': {'expires': 1800},
     },
+    # Integrations: Sync connected Facebook Messenger conversations every minute
+    'integrations-sync-facebook-inboxes': {
+        'task': 'apps.integrations.tasks.sync_all_facebook_pages_task',
+        'schedule': crontab(minute='*'),
+        'options': {'expires': 55},
+    },
 }
 
 # Credential encryption key (Fernet — generate with:
