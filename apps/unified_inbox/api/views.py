@@ -327,6 +327,8 @@ class SyncInboxView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        from django.utils import timezone
+        from apps.ai_assistant.models import AIUsageLog, BusinessAISettings
         from apps.businesses.schema_manager import tenant_schema_context
         from apps.integrations.services.facebook_page_service import FacebookPageService
         from apps.integrations.services.meta_webhook_service import MetaWebhookService
@@ -335,6 +337,9 @@ class SyncInboxView(APIView):
         business = _get_business(request)
         if not business:
             return Response({'detail': 'No business selected.'}, status=400)
+
+        is_manual = bool(request.data.get('manual'))
+        sync_started_at = timezone.now()
 
         fb_conns = list(
             ChannelConnection.objects.filter(
@@ -355,6 +360,7 @@ class SyncInboxView(APIView):
         webhooks_processed = 0
         conversations_created = 0
         messages_synced = 0
+        ai_triggered = 0
         errors: list[str] = []
 
         # 1. Process any pending/failed Meta WebhookEvents belonging to this business
@@ -384,16 +390,49 @@ class SyncInboxView(APIView):
         # 2. Pull recent Messenger conversations directly via Graph API for connected Pages
         for conn in fb_conns:
             try:
-                res = FacebookPageService.sync_page_conversations(conn)
+                res = FacebookPageService.sync_page_conversations(
+                    conn,
+                    retry_unreplied=is_manual,
+                )
                 conversations_created += res.get('conversations_created', 0)
                 messages_synced += res.get('messages_synced', 0)
+                ai_triggered += res.get('ai_triggered', 0)
             except Exception as exc:
                 errors.append(f"{conn.display_name}: {exc}")
+
+        # 3. Gather clear AI auto-reply diagnostics for the user
+        ai_settings = BusinessAISettings.get_for_business(business)
+        ai_replies_sent = AIUsageLog.objects.filter(
+            business=business,
+            action_type=AIUsageLog.ActionType.AUTO_REPLY,
+            success=True,
+            created_at__gte=sync_started_at,
+        ).count()
+        recent_ai_failures = list(
+            AIUsageLog.objects.filter(
+                business=business,
+                success=False,
+                created_at__gte=sync_started_at,
+            )
+            .exclude(error_message='')
+            .values_list('error_message', flat=True)[:3]
+        )
+        ai_warnings: list[str] = []
+        if not ai_settings.is_enabled:
+            ai_warnings.append("AI Assistant Engine is disabled in AI Assistant settings.")
+        elif not ai_settings.auto_reply_enabled:
+            ai_warnings.append("Auto-Reply is currently OFF. Enable 'Enable Autonomous Auto-Replies' in AI Assistant settings for automatic replies.")
+        ai_warnings.extend(recent_ai_failures)
 
         return Response({
             'webhooks_processed': webhooks_processed,
             'conversations_created': conversations_created,
             'messages_synced': messages_synced,
+            'ai_triggered': ai_triggered,
+            'ai_replies_sent': ai_replies_sent,
+            'ai_enabled': ai_settings.is_enabled,
+            'auto_reply_enabled': ai_settings.auto_reply_enabled,
+            'ai_warnings': ai_warnings,
             'errors': errors,
         })
 

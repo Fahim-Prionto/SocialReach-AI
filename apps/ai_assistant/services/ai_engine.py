@@ -517,6 +517,15 @@ class AIEngine:
         conn = conversation.channel_connection
         if not conn or conn.status != ChannelConnection.Status.CONNECTED:
             logger.info("Cannot auto-reply: channel connection not connected.")
+            cls._log_usage(
+                business=business,
+                conversation=conversation,
+                action_type=AIUsageLog.ActionType.AUTO_REPLY,
+                model='channel-dispatch',
+                tokens=0,
+                success=False,
+                error_msg="Cannot auto-reply: channel connection is not connected.",
+            )
             return False
 
         try:
@@ -555,6 +564,15 @@ class AIEngine:
 
         except Exception as exc:
             logger.warning("Auto-reply dispatch skipped / failed for conv #%d: %s", conversation.pk, exc)
+            cls._log_usage(
+                business=business,
+                conversation=conversation,
+                action_type=AIUsageLog.ActionType.AUTO_REPLY,
+                model='channel-dispatch',
+                tokens=0,
+                success=False,
+                error_msg=f"Auto-reply send failed: {str(exc)[:450]}",
+            )
             return False
 
         return False

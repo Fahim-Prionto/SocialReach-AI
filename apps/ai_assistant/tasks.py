@@ -79,14 +79,15 @@ def process_inbound_ai_task(self, message_id: int) -> bool:
         return False
 
 
-def dispatch_inbound_ai_task(message_id: int) -> bool:
+def dispatch_inbound_ai_task(message_id: int, force_sync: bool = False) -> bool:
     """
     Dispatches inbound message processing to Celery background queue.
-    Falls back to synchronous execution in development or when broker is unreachable.
+    Falls back to synchronous execution in development, when force_sync=True,
+    or when the Celery broker is unreachable.
     """
     queue_backend = getattr(settings, 'WEBHOOK_QUEUE_BACKEND', 'celery').lower()
 
-    if queue_backend != 'sync' and CELERY_AVAILABLE:
+    if not force_sync and queue_backend != 'sync' and CELERY_AVAILABLE:
         try:
             process_inbound_ai_task.delay(message_id)
             return True

@@ -241,14 +241,21 @@ class FacebookPageService:
         logger.info("ChannelConnection #%d (FB Page %s) disconnected.", conn.pk, conn.external_account_id)
 
     @classmethod
-    def sync_page_conversations(cls, conn: ChannelConnection, limit: int = 20) -> dict[str, int]:
+    def sync_page_conversations(
+        cls,
+        conn: ChannelConnection,
+        limit: int = 20,
+        retry_unreplied: bool = False,
+    ) -> dict[str, int]:
         """
         Pull recent Messenger conversations and messages for a connected Facebook
         Page via Meta Graph API (``/{page_id}/conversations``) into the tenant schema.
-        Useful when webhooks were delayed, unsubscribed, or queued without a worker.
+        Triggers AI processing synchronously for any recent unreplied inbound message.
         """
         from datetime import timedelta
         from django.utils.dateparse import parse_datetime
+        from apps.ai_assistant.models import AIConversationState, AIMessageAnalysis, BusinessAISettings
+        from apps.ai_assistant.tasks import dispatch_inbound_ai_task
         from apps.businesses.schema_manager import tenant_schema_context
         from apps.contacts.models import Contact
         from apps.unified_inbox.models import Conversation, Message
@@ -271,8 +278,10 @@ class FacebookPageService:
 
         synced_convs = 0
         synced_msgs = 0
+        ai_triggered = 0
 
         with tenant_schema_context(conn.business):
+            ai_settings = BusinessAISettings.get_for_business(conn.business)
             for conv_data in raw_convs:
                 participants = (conv_data.get('participants') or {}).get('data', []) or []
                 customer = next((p for p in participants if str(p.get('id', '')) != page_id), None)
@@ -319,7 +328,6 @@ class FacebookPageService:
                 latest_dt = conv.last_message_at
                 latest_preview = conv.last_message_preview
                 new_inbound = 0
-                latest_synced_inbound_msg = None
 
                 for m in raw_msgs:
                     mid = str(m.get('id', '')).strip()
@@ -370,10 +378,6 @@ class FacebookPageService:
                     synced_msgs += 1
                     if not is_outbound:
                         new_inbound += 1
-                        latest_synced_inbound_msg = (msg, msg_dt)
-                    else:
-                        # An outbound reply came after any earlier inbound message
-                        latest_synced_inbound_msg = None
 
                     if latest_dt is None or msg_dt >= latest_dt:
                         latest_dt = msg_dt
@@ -389,13 +393,35 @@ class FacebookPageService:
                         update_data['status'] = Conversation.Status.OPEN
                     Conversation.objects.filter(pk=conv.pk).update(**update_data)
 
-                if latest_synced_inbound_msg is not None:
-                    msg_obj, msg_dt = latest_synced_inbound_msg
-                    if msg_obj.text_content and (timezone.now() - msg_dt) < timedelta(hours=24):
-                        try:
-                            from apps.ai_assistant.tasks import dispatch_inbound_ai_task
-                            dispatch_inbound_ai_task(msg_obj.pk)
-                        except Exception as ai_exc:
-                            logger.warning("AI hook skipped for synced Messenger msg #%d: %s", msg_obj.pk, ai_exc)
+                # Evaluate latest message in thread for AI processing / auto-reply
+                latest_msg = (
+                    Message.objects.filter(conversation=conv)
+                    .order_by('-created_at', '-id')
+                    .first()
+                )
+                if (
+                    latest_msg
+                    and latest_msg.direction == Message.Direction.INBOUND
+                    and latest_msg.text_content
+                    and ai_settings.is_enabled
+                    and (timezone.now() - latest_msg.created_at) < timedelta(hours=24)
+                ):
+                    existing_ai = AIMessageAnalysis.objects.filter(message=latest_msg).first()
+                    if existing_ai and retry_unreplied and ai_settings.auto_reply_enabled and not existing_ai.auto_replied and not existing_ai.requires_handover:
+                        ai_state = AIConversationState.objects.filter(conversation=conv).first()
+                        if not ai_state or ai_state.mode == AIConversationState.ControlMode.AI_ACTIVE:
+                            existing_ai.delete()
+                            existing_ai = None
 
-        return {'conversations_created': synced_convs, 'messages_synced': synced_msgs}
+                    if existing_ai is None:
+                        try:
+                            dispatch_inbound_ai_task(latest_msg.pk, force_sync=True)
+                            ai_triggered += 1
+                        except Exception as ai_exc:
+                            logger.warning("AI hook skipped for synced Messenger msg #%d: %s", latest_msg.pk, ai_exc)
+
+        return {
+            'conversations_created': synced_convs,
+            'messages_synced': synced_msgs,
+            'ai_triggered': ai_triggered,
+        }

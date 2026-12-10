@@ -932,15 +932,19 @@ async function syncInbox(silent = false) {
     btn.innerHTML = '<span class="spinner-border spinner-xs me-1"></span>Syncing';
   }
   try {
-    const res = await apiPost(API.sync, {});
-    if ((res.messages_synced || 0) > 0 || (res.webhooks_processed || 0) > 0 || (res.conversations_created || 0) > 0) {
+    const res = await apiPost(API.sync, { manual: !silent });
+    if ((res.messages_synced || 0) > 0 || (res.webhooks_processed || 0) > 0 || (res.conversations_created || 0) > 0 || (res.ai_replies_sent || 0) > 0) {
       await loadConversations();
       if (activeConvId) await loadMessages(activeConvId);
     } else if (!silent) {
       await loadConversations();
     }
-    if (!silent && res.errors && res.errors.length) {
-      alert('Sync note: ' + res.errors.join('\n'));
+    if (!silent) {
+      const notes = [];
+      if ((res.ai_replies_sent || 0) > 0) notes.push(`AI sent ${res.ai_replies_sent} automated reply(s).`);
+      if (res.ai_warnings && res.ai_warnings.length) notes.push(...res.ai_warnings);
+      if (res.errors && res.errors.length) notes.push(...res.errors);
+      if (notes.length) alert(notes.join('\n\n'));
     }
   } catch (e) {
     if (!silent) alert('Sync failed: ' + e.message);
