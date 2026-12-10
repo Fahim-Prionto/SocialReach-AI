@@ -256,14 +256,30 @@ class ConversationAISuggestView(APIView):
     def post(self, request, conversation_id):
         business = _get_business(request)
         conv = get_object_or_404(Conversation, pk=conversation_id, business=business)
+        from apps.ai_assistant.models import AIUsageLog
         from apps.ai_assistant.services.ai_engine import AIEngine
         try:
             result = AIEngine.generate_suggestion(conv)
+            provider_error = ''
+            if result.model == 'fallback':
+                last_err = (
+                    AIUsageLog.objects.filter(
+                        business=business,
+                        conversation=conv,
+                        success=False,
+                    )
+                    .exclude(error_message='')
+                    .order_by('-created_at')
+                    .values_list('error_message', flat=True)
+                    .first()
+                )
+                provider_error = last_err or 'AI provider unavailable.'
             return Response({
                 'suggested_reply': result.content,
                 'confidence_score': result.confidence_score,
                 'model': result.model,
                 'latency_ms': result.latency_ms,
+                'provider_error': provider_error,
             })
         except Exception as exc:
             logger.error("Error generating AI suggestion for conv #%d: %s", conversation_id, exc)
@@ -401,6 +417,9 @@ class SyncInboxView(APIView):
                 errors.append(f"{conn.display_name}: {exc}")
 
         # 3. Gather clear AI auto-reply diagnostics for the user
+        from datetime import timedelta
+        from apps.superadmin.models import PlatformAIProvider
+
         ai_settings = BusinessAISettings.get_for_business(business)
         ai_replies_sent = AIUsageLog.objects.filter(
             business=business,
@@ -408,21 +427,44 @@ class SyncInboxView(APIView):
             success=True,
             created_at__gte=sync_started_at,
         ).count()
-        recent_ai_failures = list(
+        latest_success_at = (
             AIUsageLog.objects.filter(
                 business=business,
-                success=False,
-                created_at__gte=sync_started_at,
+                action_type=AIUsageLog.ActionType.AUTO_REPLY,
+                success=True,
             )
-            .exclude(error_message='')
-            .values_list('error_message', flat=True)[:3]
+            .order_by('-created_at')
+            .values_list('created_at', flat=True)
+            .first()
         )
+        err_qs = AIUsageLog.objects.filter(
+            business=business,
+            success=False,
+            created_at__gte=timezone.now() - timedelta(minutes=15),
+        ).exclude(error_message='')
+        if latest_success_at and latest_success_at > sync_started_at - timedelta(minutes=15):
+            err_qs = err_qs.filter(created_at__gt=latest_success_at)
+        recent_ai_failures = list(err_qs.order_by('-created_at').values_list('error_message', flat=True)[:2])
+
         ai_warnings: list[str] = []
         if not ai_settings.is_enabled:
             ai_warnings.append("AI Assistant Engine is disabled in AI Assistant settings.")
         elif not ai_settings.auto_reply_enabled:
             ai_warnings.append("Auto-Reply is currently OFF. Enable 'Enable Autonomous Auto-Replies' in AI Assistant settings for automatic replies.")
-        ai_warnings.extend(recent_ai_failures)
+
+        if not getattr(ai_settings, 'api_key_encrypted', ''):
+            has_healthy_pool = PlatformAIProvider.objects.filter(is_active=True).exclude(
+                health_status__in=[
+                    PlatformAIProvider.HealthStatus.DOWN,
+                    PlatformAIProvider.HealthStatus.QUOTA_EXCEEDED,
+                ]
+            ).exists()
+            if not has_healthy_pool:
+                ai_warnings.append("No healthy Platform AI key is active in Super Admin -> AI Intelligence (or add a Custom API Key in AI Assistant settings).")
+
+        for msg_err in recent_ai_failures:
+            if msg_err not in ai_warnings:
+                ai_warnings.append(msg_err)
 
         return Response({
             'webhooks_processed': webhooks_processed,

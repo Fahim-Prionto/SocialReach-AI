@@ -290,6 +290,18 @@
       </div>
     </div>
 
+    <!-- AI / Channel Diagnostic Banner -->
+    <div id="inboxDiagnosticBanner" class="px-3 py-2 border-bottom bg-warning-subtle text-dark small d-none align-items-center justify-content-between gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-warning"></i>
+        <span id="inboxDiagnosticText"></span>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-shrink-0">
+        <a href="{% url 'business_ai_assistant' %}" class="btn btn-xs btn-warning text-dark fw-semibold">AI Settings</a>
+        <button type="button" class="btn-close btn-sm" aria-label="Dismiss" onclick="document.getElementById('inboxDiagnosticBanner').classList.add('d-none');"></button>
+      </div>
+    </div>
+
     <!-- Messages scroll area -->
     <div class="messages-scroll" id="messagesScroll">
       <div class="empty-state h-100 px-4">
@@ -774,8 +786,13 @@ async function requestSuggestion() {
 
   try {
     const res = await apiPost(API.aiSuggest(activeConvId), {});
-    if (res.suggestion) {
-      showSuggestion(res.suggestion, res.confidence);
+    const replyText = res.suggested_reply || res.suggestion;
+    const conf = (res.confidence_score !== undefined) ? res.confidence_score : res.confidence;
+    if (res.provider_error) {
+      updateDiagnosticBanner([res.provider_error]);
+    }
+    if (replyText) {
+      showSuggestion(replyText, conf);
     } else {
       alert(res.detail || 'No suggestion could be generated.');
     }
@@ -922,6 +939,20 @@ function escHtml(str) {
     .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+function updateDiagnosticBanner(items) {
+  const banner = document.getElementById('inboxDiagnosticBanner');
+  const textEl = document.getElementById('inboxDiagnosticText');
+  if (!banner || !textEl) return;
+  if (items && items.length) {
+    textEl.textContent = items.join(' | ');
+    banner.classList.remove('d-none');
+    banner.classList.add('d-flex');
+  } else {
+    banner.classList.add('d-none');
+    banner.classList.remove('d-flex');
+  }
+}
+
 let isSyncing = false;
 async function syncInbox(silent = false) {
   if (isSyncing) return;
@@ -939,11 +970,14 @@ async function syncInbox(silent = false) {
     } else if (!silent) {
       await loadConversations();
     }
+    const diag = [];
+    if (res.ai_warnings && res.ai_warnings.length) diag.push(...res.ai_warnings);
+    if (res.errors && res.errors.length) diag.push(...res.errors);
+    updateDiagnosticBanner(diag);
     if (!silent) {
       const notes = [];
       if ((res.ai_replies_sent || 0) > 0) notes.push(`AI sent ${res.ai_replies_sent} automated reply(s).`);
-      if (res.ai_warnings && res.ai_warnings.length) notes.push(...res.ai_warnings);
-      if (res.errors && res.errors.length) notes.push(...res.errors);
+      if (diag.length) notes.push(...diag);
       if (notes.length) alert(notes.join('\n\n'));
     }
   } catch (e) {
